@@ -382,17 +382,21 @@ public class FeeTabView {
                 
                 for (FeeHistoryTable table : finalTables) {
                     for (List<String> row : table.data()) {
-                        if (row.size() > 4) totalFees += parseDoubleClean(row.get(4));
-                        if (row.size() > 5) {
-                            double assistance = parseDoubleClean(row.get(5));
-                            if (assistance < 0) {
-                                totalScholarship += Math.abs(assistance);
-                            }
-                        }
-                        if (row.size() > 7) totalPaid += parseDoubleClean(row.get(7));
-                        if (row.size() > 9) {
-                            double outstanding = parseDoubleClean(row.get(9));
-                            totalOutstanding += outstanding;
+                        double semFee = 0;
+                        double paid = 0;
+                        double out = 0;
+                        
+                        if (row.size() > 4) semFee = parseDoubleClean(row.get(4));
+                        if (row.size() > 7) paid = parseDoubleClean(row.get(7));
+                        if (row.size() > 9) out = parseDoubleClean(row.get(9));
+                        
+                        totalFees += semFee;
+                        totalPaid += paid;
+                        totalOutstanding += out;
+                        
+                        double sch = semFee - paid - Math.max(0, out);
+                        if (sch > 0) {
+                            totalScholarship += sch;
                         }
                     }
                 }
@@ -826,8 +830,7 @@ public class FeeTabView {
         
         double colSessionWidth = 90;
         double colSemFeeWidth = 110;
-        double colAssistanceWidth = 150;
-        double colPaidWidth = 110;
+        double colPaidWidth = 160;
         double colOutstandingWidth = 110;
         double colStatusWidth = 90;
         
@@ -852,11 +855,6 @@ public class FeeTabView {
         lblSemFee.setMinWidth(colSemFeeWidth);
         lblSemFee.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted;");
         
-        Label lblAssistance = new Label("ASSISTANCE");
-        lblAssistance.setPrefWidth(colAssistanceWidth);
-        lblAssistance.setMinWidth(colAssistanceWidth);
-        lblAssistance.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted;");
-        
         Label lblPaid = new Label("PAID");
         lblPaid.setPrefWidth(colPaidWidth);
         lblPaid.setMinWidth(colPaidWidth);
@@ -873,7 +871,7 @@ public class FeeTabView {
         lblStatus.setAlignment(Pos.CENTER);
         lblStatus.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted;");
         
-        headerRow.getChildren().addAll(lblSession, lblType, lblSemFee, lblAssistance, lblPaid, lblOutstanding, lblStatus);
+        headerRow.getChildren().addAll(lblSession, lblType, lblSemFee, lblPaid, lblOutstanding, lblStatus);
         tableContainer.getChildren().add(headerRow);
         
         // 2. Data rows
@@ -915,19 +913,25 @@ public class FeeTabView {
             semFeeCell.setMinWidth(colSemFeeWidth);
             semFeeCell.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-main;");
             
-            String assistanceVal = rowData.size() > 5 ? rowData.get(5) : "-";
-            double assistanceAmt = parseDoubleClean(assistanceVal);
-            Node assistanceCellNode;
-            if (assistanceAmt == 0.0) {
-                Label lbl = new Label("—");
-                lbl.setPrefWidth(colAssistanceWidth);
-                lbl.setMinWidth(colAssistanceWidth);
-                lbl.setAlignment(Pos.CENTER);
-                lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-muted;");
-                assistanceCellNode = lbl;
-            } else {
-                double absAmt = Math.abs(assistanceAmt);
-                Label badge = new Label("🎁 Scholarship: " + formatMoney(absAmt));
+            String outstandingVal = rowData.size() > 9 ? rowData.get(9) : "-";
+            double outstandingAmt = parseDoubleClean(outstandingVal);
+            
+            String paidVal = rowData.size() > 7 ? rowData.get(7) : "-";
+            double paidAmt = parseDoubleClean(paidVal);
+            
+            double displayScholarshipAmt = semFeeAmt - paidAmt - Math.max(0, outstandingAmt);
+            
+            VBox paidWrap = new VBox(4);
+            paidWrap.setAlignment(Pos.CENTER_LEFT);
+            paidWrap.setPrefWidth(colPaidWidth);
+            paidWrap.setMinWidth(colPaidWidth);
+            
+            Label paidCell = new Label(formatMoney(paidAmt));
+            paidCell.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-main;");
+            paidWrap.getChildren().add(paidCell);
+            
+            if (displayScholarshipAmt > 0) {
+                Label badge = new Label("🎁 Scholarship: " + formatMoney(displayScholarshipAmt));
                 badge.setStyle(
                     "-fx-background-color: rgba(20, 184, 166, 0.15);" +
                     "-fx-text-fill: -color-accent;" +
@@ -936,23 +940,10 @@ public class FeeTabView {
                     "-fx-background-radius: 6;" +
                     "-fx-font-size: 10px;"
                 );
-                Tooltip.install(badge, new Tooltip("Financial assistance/scholarship of " + formatMoney(absAmt) + " applied for this term."));
-                StackPane badgeWrap = new StackPane(badge);
-                badgeWrap.setAlignment(Pos.CENTER_LEFT);
-                badgeWrap.setPrefWidth(colAssistanceWidth);
-                badgeWrap.setMinWidth(colAssistanceWidth);
-                assistanceCellNode = badgeWrap;
+                Tooltip.install(badge, new Tooltip("Financial assistance/scholarship of " + formatMoney(displayScholarshipAmt) + " applied for this term."));
+                paidWrap.getChildren().add(badge);
             }
             
-            String paidVal = rowData.size() > 7 ? rowData.get(7) : "-";
-            double paidAmt = parseDoubleClean(paidVal);
-            Label paidCell = new Label(formatMoney(paidAmt));
-            paidCell.setPrefWidth(colPaidWidth);
-            paidCell.setMinWidth(colPaidWidth);
-            paidCell.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-main;");
-            
-            String outstandingVal = rowData.size() > 9 ? rowData.get(9) : "-";
-            double outstandingAmt = parseDoubleClean(outstandingVal);
             Node outstandingCellNode;
             if (outstandingAmt > 0.0) {
                 Label lbl = new Label(formatMoney(outstandingAmt));
@@ -1015,7 +1006,7 @@ public class FeeTabView {
             statusWrap.setPrefWidth(colStatusWidth);
             statusWrap.setMinWidth(colStatusWidth);
             
-            rowBox.getChildren().addAll(sessionCell, typeCell, semFeeCell, assistanceCellNode, paidCell, outstandingCellNode, statusWrap);
+            rowBox.getChildren().addAll(sessionCell, typeCell, semFeeCell, paidWrap, outstandingCellNode, statusWrap);
             tableContainer.getChildren().add(rowBox);
         }
         

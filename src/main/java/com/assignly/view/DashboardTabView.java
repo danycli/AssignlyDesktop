@@ -179,13 +179,13 @@ public class DashboardTabView {
             boolean isOffline = false;
 
             if (!forceRefresh) {
-                html = context.dataCacheService().getCachedHtml("CoursePortal.aspx").orElse(null);
+                html = context.dataCacheService().getCachedHtml("Dashboard.aspx").orElse(null);
             }
 
             if (html == null) {
-                html = context.fetchAndCacheHtml("CoursePortal.aspx");
+                html = context.fetchAndCacheHtml("Dashboard.aspx");
                 if (html == null) {
-                    html = context.dataCacheService().getCachedHtml("CoursePortal.aspx").orElse(null);
+                    html = context.dataCacheService().getCachedHtml("Dashboard.aspx").orElse(null);
                     isOffline = true;
                 }
             }

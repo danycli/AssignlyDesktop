@@ -611,7 +611,7 @@ public class ResultTabView {
         List<GpaHistoryData> chronological = new ArrayList<>(gpaHistory);
         
         for (GpaHistoryData g : chronological) {
-            String sem = cleanSemesterTitle(g.semesterTitle());
+            String sem = abbreviateSemester(g.semesterTitle());
             if (sem.length() > 18) {
                 sem = sem.substring(0, 15) + "...";
             }
@@ -678,6 +678,32 @@ public class ResultTabView {
         
         card.getChildren().addAll(headerRow, lineChart);
         return card;
+    }
+
+    private String abbreviateSemester(String title) {
+        if (title == null) return "Sem";
+        String t = title.toUpperCase().trim();
+        if (t.contains(":")) {
+            t = t.substring(t.indexOf(":") + 1).trim();
+        }
+        String season = "";
+        if (t.contains("SPRING") || t.contains("SP")) season = "SP";
+        else if (t.contains("FALL") || t.contains("FA")) season = "FA";
+        else if (t.contains("SUMMER") || t.contains("SU")) season = "SU";
+        else if (t.contains("WINTER") || t.contains("WI") || t.contains("WS")) season = "WS";
+        
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("(\\d{2,4})");
+        java.util.regex.Matcher m = p.matcher(t);
+        String year = "";
+        if (m.find()) {
+            year = m.group(1);
+            if (year.length() == 4) {
+                year = year.substring(2);
+            }
+        }
+        
+        if (season.isEmpty() && year.isEmpty()) return title;
+        return season + year;
     }
 
     private String cleanSemesterTitle(String raw) {

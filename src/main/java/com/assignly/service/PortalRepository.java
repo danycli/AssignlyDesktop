@@ -548,23 +548,28 @@ public class PortalRepository {
 
         // Parse directly from raw HTML because the portal uses invalid nested <script> tags that confuse Jsoup
         if (html.contains("courseAttendanceChart")) {
-            Pattern seriesPattern = Pattern.compile(
-                "name\\s*:\\s*['\"]([^'\"]+)['\"]\\s*,.*?data\\s*:\\s*\\[([^\\]]+)\\]", 
-                Pattern.DOTALL
-            );
-            Matcher matcher = seriesPattern.matcher(html);
-            while (matcher.find()) {
-                String courseName = matcher.group(1).trim();
-                String dataStr = matcher.group(2);
-                for (String part : dataStr.split(",")) {
-                    part = part.trim();
-                    if (!part.equalsIgnoreCase("null") && !part.isEmpty()) {
-                        try {
-                            double val = Double.parseDouble(part);
-                            if (val >= 0 && val <= 100) {
-                                attendance.put(courseName, val);
-                            }
-                        } catch (NumberFormatException ignored) {}
+            Matcher blockMatcher = Pattern.compile("getElementById\\(['\"]courseAttendanceChart['\"]\\)(.*?)(?:getElementById|</script>)", Pattern.DOTALL).matcher(html);
+            if (blockMatcher.find()) {
+                String chartHtml = blockMatcher.group(1);
+
+                Pattern seriesPattern = Pattern.compile(
+                    "name\\s*:\\s*['\"]([^'\"]+)['\"]\\s*,.*?data\\s*:\\s*\\[([^\\]]+)\\]", 
+                    Pattern.DOTALL
+                );
+                Matcher matcher = seriesPattern.matcher(chartHtml);
+                while (matcher.find()) {
+                    String courseName = matcher.group(1).trim();
+                    String dataStr = matcher.group(2);
+                    for (String part : dataStr.split(",")) {
+                        part = part.trim();
+                        if (!part.equalsIgnoreCase("null") && !part.isEmpty()) {
+                            try {
+                                double val = Double.parseDouble(part);
+                                if (val >= 0 && val <= 100) {
+                                    attendance.put(courseName, val);
+                                }
+                            } catch (NumberFormatException ignored) {}
+                        }
                     }
                 }
             }
