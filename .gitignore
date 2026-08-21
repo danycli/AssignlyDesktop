@@ -8,3 +8,13 @@ graphify-out/
 .idea/
 *.iml
 .vscode/
+
+# Debug & Temp files
+*.html
+*.log
+cp.txt
+test.js
+Test*.java
+Test*.class
+jcef-cache/
+assignly.db

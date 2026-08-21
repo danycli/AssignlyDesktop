@@ -10,6 +10,7 @@ Assignly Desktop is a premium, client-side academic portal companion app built *
 *   **Modern 60/40 Layout**: Replaces basic single-column forms with an immersive split-screen layout.
 *   **Branded Hero Section**: Prominent visual identity featuring custom ambient glows, dynamic gradients, and academic titles.
 *   **Security First**: Input fields are secured with AES-256 encryption (`EncryptionUtil.java`) for local credentials preservation.
+*   **Cloudflare Turnstile Handling**: Integrates JCEF (Java Chromium Embedded Framework) to securely manage and parse Cloudflare anti-bot checks.
 *   **Seamless Offline Access**: Allows instant offline bypass if local data cache is available.
 
 ### 2. High-Performance Dashboard
@@ -39,6 +40,7 @@ Assignly Desktop is a premium, client-side academic portal companion app built *
 
 ### 6. Financial Ledger & Fee Management
 *   **Challan Center**: View current dues, unpaid fee invoices, and download generated payment slips.
+*   **Smart Scholarship Allocation**: Intelligently bypasses raw portal quirks to cross-reference `Fee - Paid - Outstanding` metrics, dynamically matching scholarships and brought-forward credits across academic terms.
 *   **Fee Ledger History**: Review complete payment records, dates, and amounts for past academic semesters.
 
 ### 7. Utility Services & Mobile Sync
@@ -52,6 +54,7 @@ Assignly Desktop is a premium, client-side academic portal companion app built *
 
 *   **Core Language**: Java 21+ / Kotlin
 *   **UI Framework**: JavaFX (with rich styling utilizing modern CSS stylesheets)
+*   **Embedded Browser**: JCEF (Java Chromium Embedded Framework) for auth workflows
 *   **Database**: SQLite (via JDBC driver)
 *   **HTTP Client & HTML Parser**: OkHttp & JSoup (for web scraping portal data securely)
 *   **PDF Generator**: LibrePDF OpenPDF
