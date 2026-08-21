@@ -456,7 +456,7 @@ public class ScholarshipTabView {
         spLoader.setStyle("-fx-background-color:transparent;-fx-background:transparent;");
         
         javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
-        webView.setZoom(1.75 * context.preferencesService().loadPreferences().getZoomLevel());
+        webView.setZoom(1.0 * context.preferencesService().loadPreferences().getZoomLevel());
         webView.setVisible(false); // hide until loaded
         javafx.scene.layout.VBox.setVgrow(webView, javafx.scene.layout.Priority.ALWAYS);
         
@@ -473,7 +473,7 @@ public class ScholarshipTabView {
             if (extractedText == null) {
                 String pdfUrl = context.portalRepository().fetchScholarshipConditionsPdfUrl();
                 extractedText = context.portalRepository().downloadAndExtractPdf(pdfUrl);
-                if (extractedText != null) {
+                if (extractedText != null && !extractedText.startsWith("Failed")) {
                     context.dataCacheService().cacheHtml("scholarship_conditions_text.txt", extractedText);
                 }
             }
@@ -490,10 +490,10 @@ public class ScholarshipTabView {
             }
             
             String htmlContent = "<!DOCTYPE html><html><head><style>" +
-                "body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 26px; color: #1e293b; padding: 40px; background-color: #ffffff; line-height: 1.8; }" +
-                "h2 { color: #0f172a; margin-top: 0; font-size: 32px; font-weight: 800; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 24px; }" +
+                "body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: max(14px, 1vw); color: #1e293b; padding: 4vw; background-color: #ffffff; line-height: 1.6; max-width: 900px; margin: 0 auto; }" +
+                "h2 { color: #0f172a; margin-top: 0; font-size: max(20px, 1.5vw); font-weight: 800; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 24px; }" +
                 "ul { padding-left: 24px; margin: 0; }" +
-                "li { margin-bottom: 18px; }" +
+                "li { margin-bottom: 12px; }" +
                 "</style></head><body>" +
                 "<h2>General Scholarship Conditions</h2>" +
                 "<ul>" + (formattedList.contains("</li>") ? formattedList + "</li>" : "<li style='margin-bottom: 18px; line-height: 1.8;'>" + formattedList + "</li>") + "</ul>" +

@@ -136,24 +136,15 @@ public class WebPortalTabView {
             }
         });
 
-        String reg = context.getSessionRegistration();
-        String pass = context.getSessionPassword();
-        if (reg != null && pass != null) {
-            context.portalService().enableAutoLogin(engine, reg, pass);
-        }
-
-        // 3. Clear Session State before load
+        // We rely on the existing authenticated session from AppContext/PortalRepository.
+        // No need to clear cookies or inject auto-login scripts, which would trigger
+        // a fresh Cloudflare challenge inside the incompatible JavaFX WebView.
         try {
             int maxSize = history.getMaxSize();
-            history.setMaxSize(0); // Hack to clear history
+            history.setMaxSize(0); // Clear navigation history
             history.setMaxSize(maxSize);
-            
-            java.net.CookieHandler handler = java.net.CookieHandler.getDefault();
-            if (handler instanceof java.net.CookieManager) {
-                ((java.net.CookieManager) handler).getCookieStore().removeAll();
-            }
         } catch (Exception ignored) {
-            // Ignore if security manager prevents it
+            // Ignore
         }
 
         engine.load("https://sis.cuiatd.edu.pk/" + aspxPage);

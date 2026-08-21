@@ -87,87 +87,102 @@ public class PortalService {
         webEngine.executeScript(script);
     }
 
-    private String buildAutoLoginScript(String registrationNo, String password) {
+    public String buildAutoLoginScript(String registrationNo, String password) {
         String escapedRegistration = escapeForJs(registrationNo);
         String escapedPassword = escapeForJs(password);
         return """
             (function() {
-              const regCandidates = [
-                '#txtusername', '#txtregNo', '#txtLoginID', 'input[name*=reg]', 'input[name*=login]', 'input[type=text]'
-              ];
-              const passCandidates = [
-                '#txtpassword', '#txtPassword', 'input[name*=password]', 'input[type=password]'
-              ];
-
-              function first(candidates) {
-                for (const selector of candidates) {
-                  const node = document.querySelector(selector);
-                  if (node) return node;
-                }
-                return null;
+              if (window.__assignly_autologin_interval) {
+                  clearInterval(window.__assignly_autologin_interval);
               }
+              window.__assignly_autologin_interval = setInterval(function() {
+                  try {
+                      var isCaptcha = document.querySelector('[id*="cf-challenge"]') != null || 
+                                      document.title.toLowerCase().indexOf('just a moment') !== -1;
+                      if (isCaptcha) return;
 
-              // Strict safety guard to prevent style injection from polluting DOM during a challenge
-              const isCaptchaActive = document.querySelector('[id*="cf-challenge"]') != null || 
-                                      document.querySelector('.cf-turnstile') != null || 
-                                      document.querySelector('iframe[src*="cloudflare"]') != null ||
-                                      document.title.toLowerCase().includes('just a moment') ||
-                                      (document.body && document.body.innerHTML.toLowerCase().includes('cloudflare'));
-                                      
-              if (isCaptchaActive) {
-                  console.warn("Cloudflare Challenge detected. Aborting auto-fill.");
-                  return;
-              }
-
-              const registration = '%s';
-              const parts = registration.split('-');
-              
-              const sessionSelect = document.querySelector('select[name*=session], select[name*=Session], select[id*=session], select[id*=Session]');
-              const programSelect = document.querySelector('select[name*=program], select[name*=Program], select[id*=program], select[id*=Program]');
-              const rollInput = document.querySelector('input[name*=rollno], input[name*=RollNo], input[name*=roll], input[id*=rollno], input[id*=RollNo]');
-
-              if (parts.length === 3 && sessionSelect && programSelect && rollInput) {
-                  const sessCode = parts[0];
-                  const progCode = parts[1];
-                  const rollNo = parts[2];
-                  
-                  const season = sessCode.toUpperCase().includes('SP') ? 'spring' : 'fall';
-                  const year = sessCode.replace(/[^0-9]/g, '');
-                  for (let i = 0; i < sessionSelect.options.length; i++) {
-                      let opt = sessionSelect.options[i];
-                      if ((opt.text.toLowerCase().includes(season) && opt.text.includes(year)) || opt.value.toLowerCase().includes(sessCode.toLowerCase())) {
-                          sessionSelect.selectedIndex = i;
-                          sessionSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                          break;
+                      // Nuke modals
+                      var modals = document.querySelectorAll('.modal, [id*=modal], [id*=Modal], .overlay, [id*=Announcement], .modal-backdrop, .fade.show');
+                      for (var i = 0; i < modals.length; i++) {
+                          if (modals[i] && modals[i].parentNode) {
+                              modals[i].parentNode.removeChild(modals[i]);
+                          }
                       }
-                  }
-                  
-                  for (let i = 0; i < programSelect.options.length; i++) {
-                      let opt = programSelect.options[i];
-                      if (opt.text.toLowerCase() === progCode.toLowerCase() || opt.value.toLowerCase() === progCode.toLowerCase() || opt.text.toLowerCase().includes(progCode.toLowerCase())) {
-                          programSelect.selectedIndex = i;
-                          programSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                          break;
+
+                      var reg = '%s';
+                      var pass = '%s';
+                      var parts = reg.split('-');
+
+                      var sessSel = document.querySelector('select[name*=session], select[name*=Session], select[id*=session], select[id*=Session]');
+                      var progSel = document.querySelector('select[name*=program], select[name*=Program], select[id*=program], select[id*=Program]');
+                      var rollInp = document.querySelector('input[name*=rollno], input[name*=RollNo], input[name*=roll], input[id*=rollno], input[id*=RollNo], input[placeholder*="Roll"], input[id*="txtRegNo"], input[name*="Reg"], input[id*="Reg"], input[type="text"]:not([readonly])');
+
+                      if (parts.length === 3 && sessSel && progSel && rollInp) {
+                          var season = parts[0].toUpperCase().indexOf('SP') !== -1 ? 'spring' : 'fall';
+                          var year = parts[0].replace(/[^0-9]/g, '');
+                          for (var j = 0; j < sessSel.options.length; j++) {
+                              var st = sessSel.options[j].text.toLowerCase();
+                              if ((st.indexOf(season) !== -1 && st.indexOf(year) !== -1) || sessSel.options[j].value.toLowerCase().indexOf(parts[0].toLowerCase()) !== -1) {
+                                  sessSel.selectedIndex = j;
+                                  sessSel.dispatchEvent(new Event('change', { bubbles: true }));
+                                  break;
+                              }
+                          }
+                          for (var k = 0; k < progSel.options.length; k++) {
+                              var pt = progSel.options[k].text.toLowerCase();
+                              var pv = progSel.options[k].value.toLowerCase();
+                              var p = parts[1].toLowerCase();
+                              if (pt === p || pv === p || pt.indexOf(p) !== -1) {
+                                  progSel.selectedIndex = k;
+                                  progSel.dispatchEvent(new Event('change', { bubbles: true }));
+                                  break;
+                              }
+                          }
+                          if (rollInp.value === '') {
+                              rollInp.value = parts[2];
+                              rollInp.dispatchEvent(new Event('change', { bubbles: true }));
+                          }
+                      } else {
+                          var regInp = document.querySelector('#txtusername, #txtregNo, #txtLoginID, input[name*=reg], input[name*=login], input[type=text]');
+                          if (regInp && regInp.value === '') {
+                              regInp.value = reg;
+                              regInp.dispatchEvent(new Event('change', { bubbles: true }));
+                          }
                       }
+
+                      var isDashboard = false;
+                      if (document.body) {
+                          var html = document.body.innerHTML.toLowerCase();
+                          isDashboard = html.indexOf('sign out') !== -1 || 
+                                        html.indexOf('total registered courses') !== -1 ||
+                                        html.indexOf('missing documents') !== -1 ||
+                                        html.indexOf('date sheet') !== -1 ||
+                                        html.indexOf('student profile') !== -1 ||
+                                        (document.querySelector('input[type=password]') == null && html.length > 5000);
+                      }
+                      if (isDashboard) {
+                          document.body.style.display = 'none';
+                          if (document.title.indexOf('ASSIGNLY_READY') === -1) {
+                              document.title = 'ASSIGNLY_READY';
+                          }
+                          return;
+                      }
+
+                      var passInp = document.querySelector('#txtpassword, #txtPassword, input[name*=password], input[type=password]');
+                      if (passInp && passInp.value === '') {
+                          passInp.value = pass;
+                          passInp.dispatchEvent(new Event('change', { bubbles: true }));
+                      }
+
+                      var btn = document.querySelector('button[type=submit], input[type=submit], button[id*=login], button[id*=Login], button[name*=login], input[id*=login], button.btn-primary');
+                      if (btn && !btn.disabled) {
+                          clearInterval(window.__assignly_autologin_interval);
+                          btn.click();
+                      }
+                  } catch (e) {
+                      console.error("AutoLogin Error: " + e);
                   }
-                  
-                  if (rollInput.value === '') {
-                      rollInput.value = rollNo;
-                      rollInput.dispatchEvent(new Event('change', { bubbles: true }));
-                  }
-              } else {
-                  const reg = first(regCandidates);
-                  if (reg && reg.value === '') {
-                      reg.value = registration;
-                      reg.dispatchEvent(new Event('change', { bubbles: true }));
-                  }
-              }
-              
-              const pass = first(passCandidates);
-              if (pass && pass.value === '') {
-                  pass.value = '%s';
-                  pass.dispatchEvent(new Event('change', { bubbles: true }));
-              }
+              }, 500);
             })();
             """.formatted(escapedRegistration, escapedPassword);
     }

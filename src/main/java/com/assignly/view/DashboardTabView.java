@@ -387,13 +387,11 @@ public class DashboardTabView {
         double currentCgpa = 0.0;
         boolean hasGpa = false;
         if (gpaHistory != null && !gpaHistory.isEmpty()) {
-            if (gpaHistory.size() >= 2) {
-                currentCgpa = gpaHistory.get(gpaHistory.size() - 2).cgpa();
-                if (currentCgpa < 0) {
-                    currentCgpa = gpaHistory.get(gpaHistory.size() - 1).cgpa();
+            for (int i = 0; i < gpaHistory.size(); i++) {
+                double val = gpaHistory.get(i).cgpa();
+                if (val > 0 && val <= 4.0) {
+                    currentCgpa = val;
                 }
-            } else {
-                currentCgpa = gpaHistory.get(gpaHistory.size() - 1).cgpa();
             }
             hasGpa = currentCgpa > 0;
         }
@@ -454,16 +452,12 @@ public class DashboardTabView {
         double cgpa = 0.0;
         double prevCgpa = 0.0;
         if (gpaHistory != null && !gpaHistory.isEmpty()) {
-            if (gpaHistory.size() >= 2) {
-                cgpa = gpaHistory.get(gpaHistory.size() - 2).cgpa();
-                if (cgpa < 0) {
-                    cgpa = gpaHistory.get(gpaHistory.size() - 1).cgpa();
-                    prevCgpa = gpaHistory.size() >= 2 ? gpaHistory.get(gpaHistory.size() - 2).cgpa() : 0.0;
-                } else {
-                    prevCgpa = gpaHistory.size() >= 3 ? gpaHistory.get(gpaHistory.size() - 3).cgpa() : 0.0;
+            for (int i = 0; i < gpaHistory.size(); i++) {
+                double val = gpaHistory.get(i).cgpa();
+                if (val > 0 && val <= 4.0) {
+                    prevCgpa = cgpa; // Keep track of the previous valid one for the trend
+                    cgpa = val; // Set as the new current
                 }
-            } else {
-                cgpa = gpaHistory.get(gpaHistory.size() - 1).cgpa();
             }
         }
         String cgpaStr = cgpa > 0 ? String.format("%.2f", cgpa) : "N/A";

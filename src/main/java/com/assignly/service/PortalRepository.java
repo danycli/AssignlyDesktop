@@ -105,7 +105,7 @@ public class PortalRepository {
     private static final String BASE_HOST = "sis.cuiatd.edu.pk";
     private static final String LOGIN_URL = BASE_URL + "/Login.aspx";
     public static final String USER_AGENT =
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15";
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
     private static final DateTimeFormatter PORTAL_DEADLINE_FMT =
             DateTimeFormatter.ofPattern("MMM dd ,yyyy HH:mm", Locale.US);
     private static final ZoneId PORTAL_ZONE = ZoneId.systemDefault();
@@ -505,9 +505,8 @@ public class PortalRepository {
         }
     }
 
-    // ---------- Fetch Dashboard data ----------
     public DashboardData fetchDashboard() {
-        String html = fetchPageHtml("CoursePortal.aspx");
+        String html = fetchPageHtml("Dashboard.aspx");
         if (html == null) return null;
         return parseDashboard(html);
     }
@@ -544,65 +543,55 @@ public class PortalRepository {
         // Update student name from the info table
         String name = info.get("Name");
         if (name != null && !name.isBlank()) currentStudentName = name;
-
-        // 3. Parse attendance data – look for overall attendance percentages
-        // The page has a table/chart with course codes and percentages
+        // 3. Parse attendance data - look for overall attendance percentages
         Map<String, Double> attendance = new LinkedHashMap<>();
 
-        // Parse from ECharts scripts if present (primary source on COMSATS portal)
-        for (Element script : doc.select("script")) {
-            String scriptContent = script.data();
-            if (scriptContent.contains("courseAttendanceChart")) {
-                Pattern seriesPattern = Pattern.compile(
-                    "name\\s*:\\s*['\"]([^'\"]+)['\"]\\s*,.*?data\\s*:\\s*\\[([^\\]]+)\\]", 
-                    Pattern.DOTALL
-                );
-                Matcher matcher = seriesPattern.matcher(scriptContent);
-                while (matcher.find()) {
-                    String courseName = matcher.group(1).trim();
-                    String dataStr = matcher.group(2);
-                    for (String part : dataStr.split(",")) {
-                        part = part.trim();
-                        if (!part.equalsIgnoreCase("null") && !part.isEmpty()) {
-                            try {
-                                double val = Double.parseDouble(part);
-                                if (val >= 0 && val <= 100) {
-                                    attendance.put(courseName, val);
-                                }
-                            } catch (NumberFormatException ignored) {}
-                        }
+        // Parse directly from raw HTML because the portal uses invalid nested <script> tags that confuse Jsoup
+        if (html.contains("courseAttendanceChart")) {
+            Pattern seriesPattern = Pattern.compile(
+                "name\\s*:\\s*['\"]([^'\"]+)['\"]\\s*,.*?data\\s*:\\s*\\[([^\\]]+)\\]", 
+                Pattern.DOTALL
+            );
+            Matcher matcher = seriesPattern.matcher(html);
+            while (matcher.find()) {
+                String courseName = matcher.group(1).trim();
+                String dataStr = matcher.group(2);
+                for (String part : dataStr.split(",")) {
+                    part = part.trim();
+                    if (!part.equalsIgnoreCase("null") && !part.isEmpty()) {
+                        try {
+                            double val = Double.parseDouble(part);
+                            if (val >= 0 && val <= 100) {
+                                attendance.put(courseName, val);
+                            }
+                        } catch (NumberFormatException ignored) {}
                     }
                 }
             }
         }
 
-        // Fallback: Try to find attendance-related text patterns in spans/tds/tables
+        // Fallback: search entire body text for "CSC-104 ... 85%" patterns
         if (attendance.isEmpty()) {
-            for (Element el : doc.select("span, td, th")) {
-                String text = el.text().trim();
-                // Look for patterns like course codes (3-4 letters + 3 digits)
-                if (text.matches("^[A-Z]{2,4}\\d{2,4}$")) {
-                    // Try to find a sibling or nearby element with a percentage
-                    Element nextSib = el.nextElementSibling();
-                    if (nextSib != null) {
-                        String pct = nextSib.text().trim().replaceAll("[^0-9.]", "");
-                        try {
-                            double val = Double.parseDouble(pct);
-                            if (val >= 0 && val <= 100) attendance.put(text, val);
-                        } catch (NumberFormatException ignored) {}
-                    }
-                }
+            String allText = doc.body().text();
+            Matcher m = ATTENDANCE_PATTERN.matcher(allText);
+            while (m.find()) {
+                String code = m.group(1).trim();
+                try {
+                    double val = Double.parseDouble(m.group(2));
+                    if (val >= 0 && val <= 100) attendance.putIfAbsent(code, val);
+                } catch (Exception ignored) {}
             }
-            // Also try parsing from any table rows that look like "CourseName | percentage"
+            
+            // Second fallback: check rows for "CourseName | percentage"
             for (Element row : doc.select("tr")) {
                 Elements cells = row.select("td");
                 if (cells.size() >= 2) {
                     String first = cells.first().text().trim();
                     String last = cells.last().text().trim().replaceAll("[^0-9.]", "");
-                    if (first.matches(".*[A-Z]{2,4}\\d{2,4}.*") && !last.isEmpty()) {
+                    if (first.matches(".*[A-Z]{2,4}\\s*-?\\d{2,4}.*") && !last.isEmpty()) {
                         try {
                             double val = Double.parseDouble(last);
-                            if (val >= 0 && val <= 100) attendance.put(first, val);
+                            if (val >= 0 && val <= 100) attendance.putIfAbsent(first, val);
                         } catch (NumberFormatException ignored) {}
                     }
                 }
@@ -1422,8 +1411,9 @@ public class PortalRepository {
 
     public String downloadAndExtractPdf(String relativeUrl) {
         try {
+            String fullUrl = relativeUrl.startsWith("http") ? relativeUrl : BASE_URL + "/" + relativeUrl;
             Request request = new Request.Builder()
-                    .url(BASE_URL + "/" + relativeUrl)
+                    .url(fullUrl)
                     .header("User-Agent", USER_AGENT)
                     .build();
             try (Response response = client.newCall(request).execute()) {
@@ -1758,10 +1748,30 @@ public class PortalRepository {
         try (Connection conn = databaseManager.getConnection();
              Statement stmt = conn.createStatement()) {
             stmt.executeUpdate("DELETE FROM session_cookies");
+            
+            java.net.CookieManager cm = null;
+            if (java.net.CookieHandler.getDefault() instanceof java.net.CookieManager) {
+                cm = (java.net.CookieManager) java.net.CookieHandler.getDefault();
+            }
+
             try (PreparedStatement pstmt = conn.prepareStatement(
                     "INSERT INTO session_cookies (name, value, domain, path, expires_at, secure, http_only) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
                 for (Map<String, Cookie> domainCookies : cookieStore.values()) {
                     for (Cookie cookie : domainCookies.values()) {
+                        // Sync to Java CookieManager
+                        if (cm != null) {
+                            try {
+                                java.net.HttpCookie hc = new java.net.HttpCookie(cookie.name(), cookie.value());
+                                hc.setDomain(cookie.domain());
+                                hc.setPath(cookie.path());
+                                hc.setSecure(cookie.secure());
+                                hc.setHttpOnly(cookie.httpOnly());
+                                long maxAge = (cookie.expiresAt() - System.currentTimeMillis()) / 1000;
+                                hc.setMaxAge(maxAge > 0 ? maxAge : -1);
+                                cm.getCookieStore().add(new java.net.URI("https://" + cookie.domain()), hc);
+                            } catch (Exception ignored) {}
+                        }
+
                         if (cookie.expiresAt() > System.currentTimeMillis() && cookie.domain().toLowerCase().contains("sis.cuiatd.edu.pk")) {
                             pstmt.setString(1, cookie.name());
                             String encryptedVal = EncryptionUtil.encrypt(cookie.value());

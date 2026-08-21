@@ -43,9 +43,15 @@ public class JcefService {
             
             // Configure settings (Windowed Rendering bypasses JOGL completely)
             builder.getCefSettings().windowless_rendering_enabled = false;
+            builder.getCefSettings().user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
             
             // Force Software Rendering in Chromium to avoid JOGL hardware crashes
-            builder.addJcefArgs("--disable-gpu", "--disable-gpu-compositing", "--disable-software-rasterizer");
+            builder.addJcefArgs("--disable-gpu", "--disable-gpu-compositing");
+
+            // Prevent Java argfile bugs in VS Code by forcing the native jcef_helper.exe
+            String helperName = System.getProperty("os.name").toLowerCase().contains("win") ? "jcef_helper.exe" : "jcef_helper";
+            File helper = new File(dir, "bin/lib/win64/" + helperName); // jcefmaven structure varies, let's just use the root dir as fallback
+            builder.getCefSettings().browser_subprocess_path = new File(dir, helperName).getAbsolutePath();
 
             // Build the CefApp instance (thread-safe, handles download and extraction)
             cefAppInstance = builder.build();

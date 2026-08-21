@@ -394,25 +394,49 @@ public class AppContext {
 
                     org.cef.CefClient client = cefApp.createClient();
 
-                    org.cef.network.CefCookieManager globalManager = org.cef.network.CefCookieManager.getGlobalManager();
-                    if (globalManager != null) {
-                        globalManager.deleteCookies("", "");
-                    }
-
-                    org.cef.browser.CefBrowser browser = client.createBrowser(PortalService.SIS_LOGIN_URL, false,
-                            false);
-                    java.awt.Component uiComponent = browser.getUIComponent();
+                    final boolean[] uiEmbedded = {false};
 
                     client.addLoadHandler(new org.cef.handler.CefLoadHandlerAdapter() {
                         @Override
                         public void onLoadStart(org.cef.browser.CefBrowser b, org.cef.browser.CefFrame f,
                                 org.cef.network.CefRequest.TransitionType t) {
-                            String urlLower = b.getURL().toLowerCase();
+                            System.out.println("[JCEF] LOAD START: " + f.getURL());
+                            String urlLower = f.getURL().toLowerCase();
                             if (isLikelyChallengeUrl(urlLower)) {
                                 challengeEncountered[0] = true;
                             }
                         }
+
+                        @Override
+                        public void onLoadEnd(org.cef.browser.CefBrowser b, org.cef.browser.CefFrame f, int httpStatusCode) {
+                            System.out.println("[JCEF] LOAD END: " + httpStatusCode + " / " + f.getURL());
+                        }
+
+                        @Override
+                        public void onLoadError(org.cef.browser.CefBrowser b, org.cef.browser.CefFrame f, org.cef.handler.CefLoadHandler.ErrorCode errorCode, String errorText, String failedUrl) {
+                            System.out.println("[JCEF] LOAD ERROR: " + errorText + " / " + failedUrl);
+                        }
                     });
+
+                    client.addLifeSpanHandler(new org.cef.handler.CefLifeSpanHandlerAdapter() {
+                        @Override
+                        public boolean onBeforePopup(org.cef.browser.CefBrowser browser, org.cef.browser.CefFrame frame,
+                                String target_url, String target_frame_name) {
+                            System.out.println("[JCEF] Blocked popup: " + target_url);
+                            return true; // Cancel popup creation
+                        }
+                    });
+
+                    final String[] currentTitle = {""};
+                    client.addDisplayHandler(new org.cef.handler.CefDisplayHandlerAdapter() {
+                        @Override
+                        public void onTitleChange(org.cef.browser.CefBrowser browser, String title) {
+                            if (title != null) currentTitle[0] = title;
+                        }
+                    });
+
+                    org.cef.browser.CefBrowser browser = client.createBrowser(PortalService.SIS_LOGIN_URL, false, false);
+                    java.awt.Component uiComponent = browser.getUIComponent();
 
                     Thread cookieThread = new Thread(() -> {
                         while (captchaDialogShowing && !hasAutoCompleted[0]) {
@@ -426,43 +450,60 @@ public class AppContext {
                                     path = new java.net.URI(urlLower).getPath();
                                 } catch (Exception ignored) {}
                                 boolean isRoot = path == null || path.isEmpty() || "/".equals(path);
-                                boolean reachedDashboard = onPortalHost && !onChallenge && !isRoot && !urlLower.contains("login.aspx");
+                                
+                                // Inject auto-login script when we are on the login page
+                                if (onPortalHost && !onChallenge && (urlLower.contains("login.aspx") || isRoot)) {
+                                    String script = portalService.buildAutoLoginScript(reg, pass);
+                                    browser.executeJavaScript(script, browser.getURL(), 0);
+                                }
 
-                                browser.getSource(new org.cef.callback.CefStringVisitor() {
-                                    @Override
-                                    public void visit(String source) {
-                                        boolean hasLoginForm = source != null && (source.toLowerCase().contains("password") && (source.toLowerCase().contains("roll") || source.toLowerCase().contains("login")));
-                                        boolean isChallengeActiveInSource = source != null && (source.contains("cf-challenge") || source.contains("cf_chl_") || source.contains("Just a moment"));
+                                // Only consider the session authenticated when the user successfully navigates past the login page to the dashboard.
+                                // Some ASP.NET portals use UpdatePanels, meaning the URL stays 'login.aspx' even after logging in.
+                                // Our JS script changes the title to ASSIGNLY_READY when it detects the dashboard elements.
+                                boolean reachedDashboard = onPortalHost && !onChallenge && !isRoot && 
+                                        (!urlLower.contains("login.aspx") || currentTitle[0].contains("ASSIGNLY_READY"));
 
-                                        org.cef.network.CefCookieManager manager = org.cef.network.CefCookieManager.getGlobalManager();
-                                        if (manager == null) return;
-                                        
-                                        manager.visitAllCookies(new org.cef.callback.CefCookieVisitor() {
-                                            StringBuilder rawCookies = new StringBuilder();
+                                if (reachedDashboard) {
+                                    if (!hasAutoCompleted[0]) {
+                                        hasAutoCompleted[0] = true;
+                                        System.out.println("[JCEF] Reached dashboard. Waiting for cookies to flush...");
 
-                                            @Override
-                                            public boolean visit(org.cef.network.CefCookie cookie, int count, int total, org.cef.misc.BoolRef delete) {
-                                                rawCookies.append(cookie.name).append("=").append(cookie.value).append("; ");
-                                                if ("cf_clearance".equalsIgnoreCase(cookie.name)) {
-                                                    clearanceCookieSeen[0] = true;
-                                                }
-
-                                                if (count == total - 1) {
-                                                    boolean gotClearanceCookie = onPortalHost && !onChallenge && clearanceCookieSeen[0];
-                                                    boolean challengePassed = onPortalHost && !onChallenge && !isChallengeActiveInSource && hasLoginForm;
-
-                                                    if (reachedDashboard || challengePassed || (gotClearanceCookie && hasLoginForm)) {
-                                                        if (hasAutoCompleted[0]) return true;
-                                                        
-                                                        portalRepository.injectRawCookies(rawCookies.toString());
-                                                        completeCaptchaResolution(captchaFrame, loginView, reg, pass, remember, hasAutoCompleted);
-                                                    }
-                                                }
-                                                return true;
-                                            }
+                                        javax.swing.SwingUtilities.invokeLater(() -> {
+                                            centerLayout.removeAll();
+                                            javax.swing.JLabel finalLabel = new javax.swing.JLabel("Finalizing login...", javax.swing.SwingConstants.CENTER);
+                                            finalLabel.setForeground(new java.awt.Color(0x14, 0xb8, 0xa6));
+                                            centerLayout.add(finalLabel, java.awt.BorderLayout.CENTER);
+                                            captchaFrame.revalidate();
+                                            captchaFrame.repaint();
                                         });
+                                        
+                                        // Run on a separate background thread so we don't block JCEF if this is somehow the UI thread
+                                        new Thread(() -> {
+                                            try {
+                                                Thread.sleep(2000); // Give Chromium time to write the .ASPXAUTH HttpOnly cookie
+                                            } catch (Exception ignored) {}
+                                            
+                                            org.cef.network.CefCookieManager manager = org.cef.network.CefCookieManager.getGlobalManager();
+                                            if (manager != null) {
+                                                manager.visitAllCookies(new org.cef.callback.CefCookieVisitor() {
+                                                    StringBuilder rawCookies = new StringBuilder();
+
+                                                    @Override
+                                                    public boolean visit(org.cef.network.CefCookie cookie, int count, int total, org.cef.misc.BoolRef delete) {
+                                                        rawCookies.append(cookie.name).append("=").append(cookie.value).append("; ");
+
+                                                        if (count == total - 1) {
+                                                            System.out.println("[JCEF] Authenticated session established. Transferring cookies.");
+                                                            portalRepository.injectRawCookies(rawCookies.toString());
+                                                            completeCaptchaResolution(captchaFrame, loginView, reg, pass, remember, hasAutoCompleted);
+                                                        }
+                                                        return true;
+                                                    }
+                                                });
+                                            }
+                                        }).start();
                                     }
-                                });
+                                }
                             } catch (Exception e) {
                                 e.printStackTrace();
                             }
@@ -470,13 +511,13 @@ public class AppContext {
                     });
                     cookieThread.setDaemon(true);
                     cookieThread.start();
-
+                    
                     javax.swing.SwingUtilities.invokeLater(() -> {
                         centerLayout.removeAll();
                         centerLayout.setLayout(new java.awt.BorderLayout());
                         centerLayout.add(uiComponent, java.awt.BorderLayout.CENTER);
-                        centerLayout.revalidate();
-                        centerLayout.repaint();
+                        captchaFrame.revalidate();
+                        captchaFrame.repaint();
                     });
 
                     captchaFrame.addWindowListener(new java.awt.event.WindowAdapter() {
@@ -523,8 +564,7 @@ public class AppContext {
     private void completeCaptchaResolution(javax.swing.JFrame captchaFrame, LoginView loginView,
             String reg, String pass, boolean remember,
             boolean[] hasAutoCompleted) {
-        if (hasAutoCompleted[0])
-            return;
+        // hasAutoCompleted is already checked by the caller to prevent multiple executions.
         hasAutoCompleted[0] = true;
 
         Platform.runLater(() -> {
