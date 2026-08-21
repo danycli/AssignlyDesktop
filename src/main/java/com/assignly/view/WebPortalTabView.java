@@ -61,18 +61,34 @@ public class WebPortalTabView {
         UserPreferences prefs = context.preferencesService().loadPreferences();
         webView.setZoom(prefs.getZoomLevel());
 
+        // 1. JS Console Debugging
+        try {
+            com.sun.javafx.webkit.WebConsoleListener.setDefaultListener((wv, message, lineNumber, sourceId) -> {
+                System.out.println("[WebKit Console] " + sourceId + ":" + lineNumber + " - " + message);
+            });
+        } catch (Throwable t) {
+            System.err.println("Could not attach WebConsoleListener: " + t.getMessage());
+        }
+        engine.setOnError(event -> System.err.println("[WebEngine Error] " + event.getMessage()));
+
         engine.locationProperty().addListener((o, old, u) -> url.setText(u));
 
         engine.getLoadWorker().stateProperty().addListener((obs, oldState, newState) -> {
             if (newState == Worker.State.SUCCEEDED) {
+                // 2. Sanitize the Load Listener
                 String loc = engine.getLocation() != null ? engine.getLocation().toLowerCase() : "";
-                String pageTitle = engine.getTitle() != null ? engine.getTitle().toLowerCase() : "";
                 
-                // Strict conditional protective guard: completely skip running scripts or styles on Cloudflare routing pages
-                if (!loc.contains("cdn-cgi") && !pageTitle.contains("just a moment")) {
-                    UserPreferences currentPrefs = context.preferencesService().loadPreferences();
-                    context.portalService().applyDarkOverlay(engine, currentPrefs.isDarkOverlay());
+                if (loc.isBlank() || loc.equals("about:blank") || loc.contains("cdn-cgi")) {
+                    return;
                 }
+                
+                String pageTitle = engine.getTitle() != null ? engine.getTitle().toLowerCase() : "";
+                if (pageTitle.contains("just a moment")) {
+                    return;
+                }
+                
+                UserPreferences currentPrefs = context.preferencesService().loadPreferences();
+                context.portalService().applyDarkOverlay(engine, currentPrefs.isDarkOverlay());
             }
         });
 
@@ -124,6 +140,20 @@ public class WebPortalTabView {
         String pass = context.getSessionPassword();
         if (reg != null && pass != null) {
             context.portalService().enableAutoLogin(engine, reg, pass);
+        }
+
+        // 3. Clear Session State before load
+        try {
+            int maxSize = history.getMaxSize();
+            history.setMaxSize(0); // Hack to clear history
+            history.setMaxSize(maxSize);
+            
+            java.net.CookieHandler handler = java.net.CookieHandler.getDefault();
+            if (handler instanceof java.net.CookieManager) {
+                ((java.net.CookieManager) handler).getCookieStore().removeAll();
+            }
+        } catch (Exception ignored) {
+            // Ignore if security manager prevents it
         }
 
         engine.load("https://sis.cuiatd.edu.pk/" + aspxPage);

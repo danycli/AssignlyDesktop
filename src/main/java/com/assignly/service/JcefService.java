@@ -28,6 +28,10 @@ public class JcefService {
         isInitializing = true;
 
         try {
+            // Fix for "Unable to determine GraphicsConfiguration" JOGL crashes on some Windows machines
+            System.setProperty("jogl.disable.openglcore", "true");
+            System.setProperty("sun.java2d.opengl", "false");
+
             CefAppBuilder builder = new CefAppBuilder();
             
             // Set the directory where native files will be extracted
@@ -37,9 +41,12 @@ public class JcefService {
             // Add progress reporting for the download phase
             builder.setProgressHandler(new ConsoleProgressHandler());
             
-            // Configure settings
+            // Configure settings (Windowed Rendering bypasses JOGL completely)
             builder.getCefSettings().windowless_rendering_enabled = false;
             
+            // Force Software Rendering in Chromium to avoid JOGL hardware crashes
+            builder.addJcefArgs("--disable-gpu", "--disable-gpu-compositing", "--disable-software-rasterizer");
+
             // Build the CefApp instance (thread-safe, handles download and extraction)
             cefAppInstance = builder.build();
         } finally {

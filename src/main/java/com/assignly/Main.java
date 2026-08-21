@@ -40,6 +40,9 @@ public class Main extends Application {
         stage.show();
         com.assignly.util.NativeWindowHelper.applyNativeBorderless(stage, "Assignly Desktop", 32);
 
+        // Start Analytics
+        com.assignly.analytics.AnalyticsManager.getInstance().start();
+
         // Pre-warm WebView in background after startup to avoid tab-switch lag
         javafx.animation.PauseTransition prewarm = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2));
         prewarm.setOnFinished(ev -> {
@@ -61,6 +64,7 @@ public class Main extends Application {
 
     @Override
     public void stop() {
+        com.assignly.analytics.AnalyticsManager.getInstance().shutdown();
         com.assignly.service.JcefService.dispose();
         if (context != null) {
             context.databaseManager().shutdown();

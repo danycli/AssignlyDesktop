@@ -98,9 +98,6 @@ public class PortalService {
               const passCandidates = [
                 '#txtpassword', '#txtPassword', 'input[name*=password]', 'input[type=password]'
               ];
-              const submitCandidates = [
-                '#btnLogin', '#btnsubmit', 'input[type=submit]', 'button[type=submit]', 'button'
-              ];
 
               function first(candidates) {
                 for (const selector of candidates) {
@@ -122,18 +119,52 @@ public class PortalService {
                   return;
               }
 
-              const reg = first(regCandidates);
-              const pass = first(passCandidates);
+              const registration = '%s';
+              const parts = registration.split('-');
               
-              if (!reg || !pass) return;
+              const sessionSelect = document.querySelector('select[name*=session], select[name*=Session], select[id*=session], select[id*=Session]');
+              const programSelect = document.querySelector('select[name*=program], select[name*=Program], select[id*=program], select[id*=Program]');
+              const rollInput = document.querySelector('input[name*=rollno], input[name*=RollNo], input[name*=roll], input[id*=rollno], input[id*=RollNo]');
 
-              // Only inject if the registration input field '.value' properties are completely empty
-              if (reg.value === '') {
-                  reg.value = '%s';
-                  reg.dispatchEvent(new Event('change', { bubbles: true }));
+              if (parts.length === 3 && sessionSelect && programSelect && rollInput) {
+                  const sessCode = parts[0];
+                  const progCode = parts[1];
+                  const rollNo = parts[2];
+                  
+                  const season = sessCode.toUpperCase().includes('SP') ? 'spring' : 'fall';
+                  const year = sessCode.replace(/[^0-9]/g, '');
+                  for (let i = 0; i < sessionSelect.options.length; i++) {
+                      let opt = sessionSelect.options[i];
+                      if ((opt.text.toLowerCase().includes(season) && opt.text.includes(year)) || opt.value.toLowerCase().includes(sessCode.toLowerCase())) {
+                          sessionSelect.selectedIndex = i;
+                          sessionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                          break;
+                      }
+                  }
+                  
+                  for (let i = 0; i < programSelect.options.length; i++) {
+                      let opt = programSelect.options[i];
+                      if (opt.text.toLowerCase() === progCode.toLowerCase() || opt.value.toLowerCase() === progCode.toLowerCase() || opt.text.toLowerCase().includes(progCode.toLowerCase())) {
+                          programSelect.selectedIndex = i;
+                          programSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                          break;
+                      }
+                  }
+                  
+                  if (rollInput.value === '') {
+                      rollInput.value = rollNo;
+                      rollInput.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
+              } else {
+                  const reg = first(regCandidates);
+                  if (reg && reg.value === '') {
+                      reg.value = registration;
+                      reg.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
               }
               
-              if (pass.value === '') {
+              const pass = first(passCandidates);
+              if (pass && pass.value === '') {
                   pass.value = '%s';
                   pass.dispatchEvent(new Event('change', { bubbles: true }));
               }

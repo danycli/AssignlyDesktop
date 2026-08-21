@@ -121,22 +121,21 @@ public class AppContext {
         connectivityListeners.add(new java.lang.ref.WeakReference<>(listener));
         listener.accept(isOnline);
     }
-    
+
     public boolean isOnline() {
         return isOnline;
     }
-    
+
     public UpdateService updateService() {
         return updateService;
     }
 
-    
     public AppContext(Stage stage,
-                      DatabaseManager databaseManager,
-                      CredentialManager credentialManager,
-                      PreferencesService preferencesService,
-                      DataCacheService dataCacheService,
-                      PortalService portalService) {
+            DatabaseManager databaseManager,
+            CredentialManager credentialManager,
+            PreferencesService preferencesService,
+            DataCacheService dataCacheService,
+            PortalService portalService) {
         this.stage = stage;
         this.databaseManager = databaseManager;
         this.credentialManager = credentialManager;
@@ -146,13 +145,14 @@ public class AppContext {
         this.notificationService = new NotificationService(this);
         this.updateService = new UpdateService(this);
         this.portalRepository = new PortalRepository(databaseManager);
-        
+
         // Initialize default cookie manager for JavaFX WebView
         try {
             if (java.net.CookieHandler.getDefault() == null) {
                 java.net.CookieHandler.setDefault(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         this.portalRepository.setOnSessionExpiredCallback(() -> {
             javafx.application.Platform.runLater(() -> {
                 if (portalRepository.isOfflineMode() || !isMainAppShowing || captchaResolved || captchaDialogShowing) {
@@ -202,7 +202,7 @@ public class AppContext {
             portalRepository.loadSessionCookies();
             boolean isValid = portalRepository.verifySession(reg);
             boolean isOnline = checkConnectivity();
-            
+
             if (!isValid && isOnline) {
                 com.assignly.service.PortalRepository.LoginResult res = portalRepository.login(reg, password);
                 if (res instanceof com.assignly.service.PortalRepository.LoginResult.Success) {
@@ -210,7 +210,7 @@ public class AppContext {
                     portalRepository.saveSessionCookies();
                 }
             }
-            
+
             final boolean finalIsValid = isValid;
 
             Platform.runLater(() -> {
@@ -225,8 +225,9 @@ public class AppContext {
                         portalRepository.setOfflineMode(true);
                         setSessionCredentials(reg, password);
                         showMainApp();
-                        
-                        notificationService.showWarning("Offline Mode: Using cached data. Click 'Sync Portal' to go online.");
+
+                        notificationService
+                                .showWarning("Offline Mode: Using cached data. Click 'Sync Portal' to go online.");
                     }
                 }
             });
@@ -239,12 +240,13 @@ public class AppContext {
         Optional<com.assignly.model.User> user = credentialManager.getStoredUser();
         user.ifPresent(u -> loginView.getRegistrationField().setText(u.getRegistrationNo()));
         loginView.getLoginButton().setOnAction(event -> handleLogin(loginView));
-        
-        // Hide stage before mutating scene/bounds to reset Windows DWM hit-testing mapping
+
+        // Hide stage before mutating scene/bounds to reset Windows DWM hit-testing
+        // mapping
         if (stage.isShowing()) {
             stage.hide();
         }
-        
+
         setScene(loginView.getRoot(), "Assignly Desktop", 1000, 650);
 
         // Fixed-size login window: disable resizing and maximize
@@ -255,7 +257,7 @@ public class AppContext {
         stage.setMaxHeight(650);
         stage.setWidth(1000);
         stage.setHeight(650);
-        
+
         // Force layout pass and bounds synchronization
         stage.sizeToScene();
 
@@ -263,7 +265,7 @@ public class AppContext {
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         stage.setX((screenBounds.getWidth() - 1000) / 2);
         stage.setY((screenBounds.getHeight() - 650) / 2);
-        
+
         stage.show();
     }
 
@@ -285,10 +287,11 @@ public class AppContext {
         new Thread(() -> {
             boolean isOnline = checkConnectivity();
             if (!isOnline) {
-                Platform.runLater(() -> showLoginError(loginView, "No internet connection. Cannot authenticate new session."));
+                Platform.runLater(
+                        () -> showLoginError(loginView, "No internet connection. Cannot authenticate new session."));
                 return;
             }
-            
+
             com.assignly.service.PortalRepository.LoginResult result = portalRepository.login(reg, pass);
             Platform.runLater(() -> {
                 if (result instanceof com.assignly.service.PortalRepository.LoginResult.Success) {
@@ -304,256 +307,249 @@ public class AppContext {
                 } else if (result instanceof com.assignly.service.PortalRepository.LoginResult.InvalidCredentials) {
                     showLoginError(loginView, "Invalid Registration Number or Password.");
                 } else if (result instanceof com.assignly.service.PortalRepository.LoginResult.Error) {
-                    showLoginError(loginView, "Error connecting to portal: " + ((com.assignly.service.PortalRepository.LoginResult.Error) result).message());
+                    showLoginError(loginView, "Error connecting to portal: "
+                            + ((com.assignly.service.PortalRepository.LoginResult.Error) result).message());
                 }
             });
         }).start();
     }
 
     private void showCaptchaDialog(LoginView loginView, String reg, String pass, boolean remember) {
-        if (captchaDialogShowing) return;
+        if (captchaDialogShowing)
+            return;
         captchaDialogShowing = true;
-        Platform.runLater(() -> {
-            try {
-                if (java.net.CookieHandler.getDefault() == null) {
-                    java.net.CookieHandler.setDefault(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL));
-                } else if (java.net.CookieHandler.getDefault() instanceof java.net.CookieManager cm) {
-                    cm.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
-                    cm.getCookieStore().removeAll();
-                }
-            } catch (Exception ex) {
-                // ignore
+
+        try {
+            if (java.net.CookieHandler.getDefault() == null) {
+                java.net.CookieHandler.setDefault(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL));
+            } else if (java.net.CookieHandler.getDefault() instanceof java.net.CookieManager cm) {
+                cm.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
+                cm.getCookieStore().removeAll();
             }
-            try {
-                portalRepository.clearSessionState();
-            } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            // ignore
+        }
+        try {
+            portalRepository.clearSessionState();
+        } catch (Exception ignored) {
+        }
 
-            Stage captchaStage = new Stage();
-            captchaStage.initModality(Modality.APPLICATION_MODAL);
-            captchaStage.initOwner(stage);
-            captchaStage.setTitle("Security Verification");
-            captchaStage.setResizable(true);
+        // Must build JFrame on AWT EDT to bypass all JavaFX airspace issues
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            javax.swing.JFrame captchaFrame = new javax.swing.JFrame(
+                    "COMSATS SIS Portal Login - Security Verification");
+            captchaFrame.setSize(650, 600);
+            captchaFrame.setLocationRelativeTo(null);
+            captchaFrame.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
 
-            BorderPane rootLayout = new BorderPane();
-            rootLayout.setStyle("-fx-background-color: #0b0f13;");
+            // Keep the Assignly dark theme but implement it in pure Swing
+            javax.swing.JPanel rootLayout = new javax.swing.JPanel(new java.awt.BorderLayout());
+            rootLayout.setBackground(new java.awt.Color(0x0b, 0x0f, 0x13));
 
-            VBox header = new VBox(4);
-            header.setPadding(new Insets(16, 20, 16, 20));
-            header.setStyle("-fx-background-color: #14181c; -fx-border-color: #282e38; -fx-border-width: 0 0 1 0;");
-            
-            Label titleLabel = new Label("COMSATS SIS Portal Login");
-            titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #F5F7FA;");
-            
-            Label subtitleLabel = new Label("Please complete the authentication and CAPTCHA to continue.");
-            subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9CA3AF;");
-            
-            header.getChildren().addAll(titleLabel, subtitleLabel);
-            rootLayout.setTop(header);
+            javax.swing.JPanel header = new javax.swing.JPanel();
+            header.setLayout(new javax.swing.BoxLayout(header, javax.swing.BoxLayout.Y_AXIS));
+            header.setBackground(new java.awt.Color(0x14, 0x18, 0x1c));
+            header.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
-            javafx.embed.swing.SwingNode swingNode = new javafx.embed.swing.SwingNode();
-            
-            VBox centerLayout = new VBox(16);
-            centerLayout.setAlignment(javafx.geometry.Pos.CENTER);
-            
-            Label loadingLabel = new Label("Initializing Chromium Engine...\n(First time setup may take a few minutes to download)");
-            loadingLabel.setStyle("-fx-text-fill: #14b8a6; -fx-font-size: 14px; -fx-text-alignment: center;");
-            ProgressIndicator loadingSpinner = new ProgressIndicator();
-            centerLayout.getChildren().addAll(loadingSpinner, loadingLabel);
-            
-            VBox.setVgrow(swingNode, Priority.ALWAYS);
-            rootLayout.setCenter(centerLayout);
+            javax.swing.JLabel titleLabel = new javax.swing.JLabel("COMSATS SIS Portal Login");
+            titleLabel.setForeground(new java.awt.Color(0xF5, 0xF7, 0xFA));
+            titleLabel.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 16));
 
-            final boolean[] challengeEncountered = {false};
-            final boolean[] clearanceCookieSeen = {false};
-            final boolean[] hasAutoCompleted = {false};
+            javax.swing.JLabel subtitleLabel = new javax.swing.JLabel(
+                    "Please complete the authentication and CAPTCHA to continue.");
+            subtitleLabel.setForeground(new java.awt.Color(0x9C, 0xA3, 0xAF));
+            subtitleLabel.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 12));
+
+            header.add(titleLabel);
+            header.add(javax.swing.Box.createVerticalStrut(4));
+            header.add(subtitleLabel);
+            rootLayout.add(header, java.awt.BorderLayout.NORTH);
+
+            javax.swing.JPanel centerLayout = new javax.swing.JPanel(new java.awt.GridBagLayout());
+            centerLayout.setBackground(new java.awt.Color(0x0b, 0x0f, 0x13));
+            javax.swing.JLabel loadingLabel = new javax.swing.JLabel(
+                    "Initializing Chromium Engine... (First time setup may take a few minutes)");
+            loadingLabel.setForeground(new java.awt.Color(0x14, 0xb8, 0xa6));
+            centerLayout.add(loadingLabel);
+            rootLayout.add(centerLayout, java.awt.BorderLayout.CENTER);
+
+            captchaFrame.setContentPane(rootLayout);
+
+            final boolean[] challengeEncountered = { false };
+            final boolean[] clearanceCookieSeen = { false };
+            final boolean[] hasAutoCompleted = { false };
 
             new Thread(() -> {
                 try {
-                    // Initialize JCEF (blocks if downloading native binaries)
                     com.assignly.service.JcefService.initialize(com.assignly.util.AppDirectoryHelper.getAppDataDir());
                     org.cef.CefApp cefApp = com.assignly.service.JcefService.getApp();
-                    
+
                     if (cefApp == null) {
-                        Platform.runLater(() -> {
+                        javax.swing.SwingUtilities.invokeLater(() -> {
                             loadingLabel.setText("Failed to initialize Chromium Engine.");
-                            loadingLabel.setStyle("-fx-text-fill: #ef4444;");
-                            loadingSpinner.setVisible(false);
+                            loadingLabel.setForeground(new java.awt.Color(0xef, 0x44, 0x44));
                         });
                         return;
                     }
 
                     org.cef.CefClient client = cefApp.createClient();
-                    
-                    // Add Load Handler for URL detection and cookie polling
+
+                    org.cef.network.CefCookieManager globalManager = org.cef.network.CefCookieManager.getGlobalManager();
+                    if (globalManager != null) {
+                        globalManager.deleteCookies("", "");
+                    }
+
+                    org.cef.browser.CefBrowser browser = client.createBrowser(PortalService.SIS_LOGIN_URL, false,
+                            false);
+                    java.awt.Component uiComponent = browser.getUIComponent();
+
                     client.addLoadHandler(new org.cef.handler.CefLoadHandlerAdapter() {
                         @Override
-                        public void onLoadStart(org.cef.browser.CefBrowser browser, org.cef.browser.CefFrame frame, org.cef.network.CefRequest.TransitionType transitionType) {
-                            String urlLower = browser.getURL().toLowerCase();
+                        public void onLoadStart(org.cef.browser.CefBrowser b, org.cef.browser.CefFrame f,
+                                org.cef.network.CefRequest.TransitionType t) {
+                            String urlLower = b.getURL().toLowerCase();
                             if (isLikelyChallengeUrl(urlLower)) {
                                 challengeEncountered[0] = true;
                             }
                         }
+                    });
 
-                        @Override
-                        public void onLoadEnd(org.cef.browser.CefBrowser browser, org.cef.browser.CefFrame frame, int httpStatusCode) {
-                            if (hasAutoCompleted[0]) return;
-                            String urlLower = browser.getURL().toLowerCase();
-                            
-                            org.cef.network.CefCookieManager manager = org.cef.network.CefCookieManager.getGlobalManager();
-                            
-                            // 1. Poll for cf_clearance
-                            manager.visitAllCookies(new org.cef.callback.CefCookieVisitor() {
-                                @Override
-                                public boolean visit(org.cef.network.CefCookie cookie, int count, int total, org.cef.misc.BoolRef delete) {
-                                    if ("cf_clearance".equalsIgnoreCase(cookie.name)) {
-                                        clearanceCookieSeen[0] = true;
-                                    }
-                                    
-                                    // If we've seen all cookies, check for success
-                                    if (count == total - 1) {
-                                        boolean onPortalHost = isPortalHostUrl(urlLower);
-                                        boolean onChallenge = isLikelyChallengeUrl(urlLower);
-                                        boolean challengeLooksSolved = onPortalHost && !onChallenge && challengeEncountered[0] && clearanceCookieSeen[0];
+                    Thread cookieThread = new Thread(() -> {
+                        while (captchaDialogShowing && !hasAutoCompleted[0]) {
+                            try {
+                                Thread.sleep(500);
+                                String urlLower = browser.getURL().toLowerCase();
+                                boolean onPortalHost = isPortalHostUrl(urlLower);
+                                boolean onChallenge = isLikelyChallengeUrl(urlLower);
+                                String path = "";
+                                try {
+                                    path = new java.net.URI(urlLower).getPath();
+                                } catch (Exception ignored) {}
+                                boolean isRoot = path == null || path.isEmpty() || "/".equals(path);
+                                boolean reachedDashboard = onPortalHost && !onChallenge && !isRoot && !urlLower.contains("login.aspx");
+
+                                browser.getSource(new org.cef.callback.CefStringVisitor() {
+                                    @Override
+                                    public void visit(String source) {
+                                        boolean hasLoginForm = source != null && (source.toLowerCase().contains("password") && (source.toLowerCase().contains("roll") || source.toLowerCase().contains("login")));
+                                        boolean isChallengeActiveInSource = source != null && (source.contains("cf-challenge") || source.contains("cf_chl_") || source.contains("Just a moment"));
+
+                                        org.cef.network.CefCookieManager manager = org.cef.network.CefCookieManager.getGlobalManager();
+                                        if (manager == null) return;
                                         
-                                        String path = "";
-                                        try {
-                                            path = new java.net.URI(urlLower).getPath();
-                                        } catch (Exception ignored) {}
-                                        boolean isRoot = path == null || path.isEmpty() || "/".equals(path);
-                                        boolean noChallengeBypass = onPortalHost && !onChallenge && !challengeEncountered[0] && !isRoot && !urlLower.contains("login.aspx");
-
-                                        if (challengeLooksSolved || noChallengeBypass) {
-                                            if (hasAutoCompleted[0]) return true;
-                                            hasAutoCompleted[0] = true;
-                                            
-                                            // Extract all CEF cookies to pass to OkHttp
+                                        manager.visitAllCookies(new org.cef.callback.CefCookieVisitor() {
                                             StringBuilder rawCookies = new StringBuilder();
-                                            manager.visitAllCookies(new org.cef.callback.CefCookieVisitor() {
-                                                @Override
-                                                public boolean visit(org.cef.network.CefCookie c, int cCount, int cTotal, org.cef.misc.BoolRef cDelete) {
-                                                    rawCookies.append(c.name).append("=").append(c.value).append("; ");
-                                                    if (cCount == cTotal - 1) {
-                                                        portalRepository.injectRawCookies(rawCookies.toString());
-                                                        Platform.runLater(() -> completeCaptchaResolution(captchaStage, loginView, reg, pass, remember, hasAutoCompleted));
-                                                    }
-                                                    return true;
+
+                                            @Override
+                                            public boolean visit(org.cef.network.CefCookie cookie, int count, int total, org.cef.misc.BoolRef delete) {
+                                                rawCookies.append(cookie.name).append("=").append(cookie.value).append("; ");
+                                                if ("cf_clearance".equalsIgnoreCase(cookie.name)) {
+                                                    clearanceCookieSeen[0] = true;
                                                 }
-                                            });
-                                        }
+
+                                                if (count == total - 1) {
+                                                    boolean gotClearanceCookie = onPortalHost && !onChallenge && clearanceCookieSeen[0];
+                                                    boolean challengePassed = onPortalHost && !onChallenge && !isChallengeActiveInSource && hasLoginForm;
+
+                                                    if (reachedDashboard || challengePassed || (gotClearanceCookie && hasLoginForm)) {
+                                                        if (hasAutoCompleted[0]) return true;
+                                                        
+                                                        portalRepository.injectRawCookies(rawCookies.toString());
+                                                        completeCaptchaResolution(captchaFrame, loginView, reg, pass, remember, hasAutoCompleted);
+                                                    }
+                                                }
+                                                return true;
+                                            }
+                                        });
                                     }
-                                    return true;
+                                });
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
+                        }
+                    });
+                    cookieThread.setDaemon(true);
+                    cookieThread.start();
+
+                    javax.swing.SwingUtilities.invokeLater(() -> {
+                        centerLayout.removeAll();
+                        centerLayout.setLayout(new java.awt.BorderLayout());
+                        centerLayout.add(uiComponent, java.awt.BorderLayout.CENTER);
+                        centerLayout.revalidate();
+                        centerLayout.repaint();
+                    });
+
+                    captchaFrame.addWindowListener(new java.awt.event.WindowAdapter() {
+                        @Override
+                        public void windowClosing(java.awt.event.WindowEvent e) {
+                            captchaDialogShowing = false;
+                            browser.close(true);
+                            client.dispose();
+                            captchaFrame.dispose();
+                            Platform.runLater(() -> {
+                                if (loginView != null) {
+                                    loginView.getLoginButton().setDisable(false);
+                                    loginView.getLoginButton().setText("Sign In");
+                                } else if (!isMainAppShowing) {
+                                    portalRepository.setOfflineMode(true);
+                                    setSessionCredentials(reg, pass);
+                                    showMainApp();
+                                    notificationService.showWarning(
+                                            "Offline Mode: Using cached data. Click 'Sync Portal' to go online.");
                                 }
                             });
                         }
                     });
 
-                    // Create the browser component
-                    org.cef.browser.CefBrowser browser = client.createBrowser(PortalService.SIS_LOGIN_URL, false, false);
-                    java.awt.Component uiComponent = browser.getUIComponent();
-
-                    // Embed the AWT component into JavaFX using SwingNode on the EDT
-                    javax.swing.SwingUtilities.invokeLater(() -> {
-                        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout());
-                        panel.add(uiComponent, java.awt.BorderLayout.CENTER);
-                        swingNode.setContent(panel);
-                        
-                        Platform.runLater(() -> {
-                            centerLayout.getChildren().clear();
-                            centerLayout.getChildren().add(swingNode);
-                        });
-                    });
-
-                    // Update close handler to dispose of CEF client
-                    Platform.runLater(() -> {
-                        captchaStage.setOnCloseRequest(e -> {
-                            captchaDialogShowing = false;
-                            browser.close(true);
-                            client.dispose();
-                            if (loginView != null) {
-                                loginView.getLoginButton().setDisable(false);
-                                loginView.getLoginButton().setText("Sign In");
-                            } else if (!isMainAppShowing) {
-                                portalRepository.setOfflineMode(true);
-                                setSessionCredentials(reg, pass);
-                                showMainApp();
-                                notificationService.showWarning("Offline Mode: Using cached data. Click 'Sync Portal' to go online.");
-                            }
-                        });
-                    });
-
                 } catch (Exception ex) {
                     ex.printStackTrace();
-                    Platform.runLater(() -> {
+                    javax.swing.SwingUtilities.invokeLater(() -> {
                         loadingLabel.setText("Error: " + ex.getMessage());
-                        loadingSpinner.setVisible(false);
+                        loadingLabel.setForeground(new java.awt.Color(0xef, 0x44, 0x44));
                     });
                 }
             }).start();
 
-            // setOnCloseRequest is now handled inside the thread above to clean up CEF resources
-            
-            Scene scene = new Scene(rootLayout, 650, 600);
-            captchaStage.setScene(scene);
-            
-            captchaStage.setX(stage.getX() + (stage.getWidth() - 650) / 2);
-            captchaStage.setY(stage.getY() + (stage.getHeight() - 600) / 2);
-
-            captchaStage.show();
+            captchaFrame.setVisible(true);
         });
     }
 
     /**
      * Completes the captcha resolution flow: imports cookies, saves credentials,
      * closes the dialog, and proceeds to the main app or syncs data.
-     * Extracted to avoid duplication between challengeLooksSolved and noChallengeBypass paths.
+     * Extracted to avoid duplication between challengeLooksSolved and
+     * noChallengeBypass paths.
      */
-    private void completeCaptchaResolution(Stage captchaStage, LoginView loginView,
-                                            String reg, String pass, boolean remember,
-                                            boolean[] hasAutoCompleted) {
-        if (hasAutoCompleted[0]) return;
+    private void completeCaptchaResolution(javax.swing.JFrame captchaFrame, LoginView loginView,
+            String reg, String pass, boolean remember,
+            boolean[] hasAutoCompleted) {
+        if (hasAutoCompleted[0])
+            return;
         hasAutoCompleted[0] = true;
 
         Platform.runLater(() -> {
             new Thread(() -> {
-                // Retry cookie import a few times to ensure WebView cookies have propagated
-                int retries = 0;
-                boolean gotCookies = false;
-                while (retries < 10) {
-                    portalRepository.importCookiesFromDefaultManager();
-                    if (portalRepository.hasSessionCookiesForHost("sis.cuiatd.edu.pk")) {
-                        gotCookies = true;
-                        break;
-                    }
-                    try {
-                        Thread.sleep(150);
-                    } catch (InterruptedException ignored) {}
-                    retries++;
-                }
+                // Since we manually injected the cookies from JCEF, we can proceed immediately.
+                portalRepository.importCookiesFromDefaultManager();
 
-                if (gotCookies) {
-                    Platform.runLater(() -> {
-                        portalRepository.saveSessionCookies();
-                        portalRepository.setOfflineMode(false);
-                        portalRepository.setSuppressSessionExpiredCallback(true);
-                        captchaResolved = true;
-                        captchaDialogShowing = false;
-                        captchaStage.close();
-                        
-                        credentialManager.saveCredentials(reg, pass, remember);
-                        UserPreferences prefs = preferencesService.loadPreferences();
-                        prefs.setAutoLogin(remember);
-                        preferencesService.savePreferences(prefs);
-                        setSessionCredentials(reg, pass);
-                        if (!isMainAppShowing) {
-                            showMainApp();
-                        } else {
-                            syncPortalData();
-                        }
-                    });
-                } else {
-                    // Could not get session cookies — reset so the user can try again
-                    hasAutoCompleted[0] = false;
-                }
+                Platform.runLater(() -> {
+                    portalRepository.saveSessionCookies();
+                    portalRepository.setOfflineMode(false);
+                    portalRepository.setSuppressSessionExpiredCallback(true);
+                    captchaResolved = true;
+                    captchaDialogShowing = false;
+                    javax.swing.SwingUtilities.invokeLater(() -> captchaFrame.dispose());
+                    credentialManager.saveCredentials(reg, pass, remember);
+                    UserPreferences prefs = preferencesService.loadPreferences();
+                    prefs.setAutoLogin(remember);
+                    preferencesService.savePreferences(prefs);
+                    setSessionCredentials(reg, pass);
+                    if (!isMainAppShowing) {
+                        showMainApp();
+                    } else {
+                        syncPortalData();
+                    }
+                });
             }).start();
         });
     }
@@ -573,12 +569,14 @@ public class AppContext {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return false;
     }
 
     /**
-     * Returns true if the URL looks like a Cloudflare challenge or captcha endpoint.
+     * Returns true if the URL looks like a Cloudflare challenge or captcha
+     * endpoint.
      * Mirrors Android's isLikelyChallenge() URL checks.
      */
     private boolean isLikelyChallengeUrl(String urlLower) {
@@ -595,7 +593,8 @@ public class AppContext {
     private boolean isPortalHostUrl(String urlLower) {
         try {
             String host = new java.net.URI(urlLower).getHost();
-            if (host == null) return false;
+            if (host == null)
+                return false;
             host = host.toLowerCase();
             return host.equals("sis.cuiatd.edu.pk")
                     || host.endsWith(".sis.cuiatd.edu.pk")
@@ -642,26 +641,28 @@ public class AppContext {
         StackPane main = new StackPane(contentArea, loadingOverlay);
 
         mainLayout.setLeft(sidebarScroll);
-        
+
         // Setup Status Bar
         HBox statusBar = new HBox(8);
         statusBar.getStyleClass().add("status-bar");
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setPadding(new Insets(4, 16, 4, 16));
-        
+
         statusIndicator = new Circle(4);
         statusLabel = new Label("Checking connection...");
         statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748b;");
-        
+
         syncTimeLabel = new Label("");
         syncTimeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #94a3b8;");
-        
+
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        
+
         statusBar.getChildren().addAll(statusIndicator, statusLabel, statusSpacer, syncTimeLabel);
 
-        // UI RESTORATION: Restore the original layout structure where the status bar spans the full bottom width of the screen, and the main StackPane sits in the center region
+        // UI RESTORATION: Restore the original layout structure where the status bar
+        // spans the full bottom width of the screen, and the main StackPane sits in the
+        // center region
         mainLayout.setBottom(statusBar);
 
         HBox topHeader = buildTopHeader();
@@ -690,13 +691,13 @@ public class AppContext {
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         stage.setX((screenBounds.getWidth() - stage.getWidth()) / 2);
         stage.setY((screenBounds.getHeight() - stage.getHeight()) / 2);
-        
+
         if (!portalRepository.isOfflineMode()) {
             notificationService.showSuccess("Successfully logged in");
         }
         setupSearch();
         updateService.checkForUpdatesSilently((StackPane) stage.getScene().getRoot());
-        
+
         // Register Ctrl+K
         stage.getScene().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.isControlDown() && e.getCode() == KeyCode.K) {
@@ -704,9 +705,10 @@ public class AppContext {
                 e.consume();
             }
         });
-        
+
         // Start Connectivity Checker
-        if (statusScheduler != null && !statusScheduler.isShutdown()) statusScheduler.shutdownNow();
+        if (statusScheduler != null && !statusScheduler.isShutdown())
+            statusScheduler.shutdownNow();
         statusScheduler = Executors.newSingleThreadScheduledExecutor();
         statusScheduler.scheduleAtFixedRate(this::updateStatusIndicator, 0, 60, TimeUnit.SECONDS);
 
@@ -721,7 +723,8 @@ public class AppContext {
                     updateSidebarProfile(name, program);
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         navigateTo("dashboard");
         Platform.runLater(() -> contentArea.requestFocus());
@@ -729,7 +732,10 @@ public class AppContext {
         // Background Pre-fetcher
         if (!portalRepository.isOfflineMode()) {
             new Thread(() -> {
-                try { fetchAndCacheHtml("Dashboard.aspx"); } catch (Exception ignored) {}
+                try {
+                    fetchAndCacheHtml("Dashboard.aspx");
+                } catch (Exception ignored) {
+                }
                 try {
                     String liveDash = dataCacheService.getCachedHtml("Dashboard.aspx").orElse(null);
                     if (liveDash != null) {
@@ -740,37 +746,96 @@ public class AppContext {
                             updateSidebarProfile(name, program);
                         }
                     }
-                } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("CoursePortal.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("Timetable.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("FeeChallans.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("FeeHistorySFMS.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("StudentResultCard.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("DateSheet.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("Summary.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("classproceedings.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("QAMarks.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("EntryCouponSelect.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("EntryCouponWithQR.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("AddCellEmailInfo.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("LoginHistory.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("scholarship/ViewScholarshipStatuse.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("CTS/CTSdashboard.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("CoursePortal.aspx?isTest=1"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("CoursePortalContentsSummary.aspx"); } catch (Exception ignored) {}
-                try { fetchAndCacheHtml("CoursePortalPendingAssignments.aspx"); } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("CoursePortal.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("Timetable.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("FeeChallans.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("FeeHistorySFMS.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("StudentResultCard.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("DateSheet.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("Summary.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("classproceedings.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("QAMarks.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("EntryCouponSelect.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("EntryCouponWithQR.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("AddCellEmailInfo.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("LoginHistory.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("scholarship/ViewScholarshipStatuse.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("CTS/CTSdashboard.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("CoursePortal.aspx?isTest=1");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("CoursePortalContentsSummary.aspx");
+                } catch (Exception ignored) {
+                }
+                try {
+                    fetchAndCacheHtml("CoursePortalPendingAssignments.aspx");
+                } catch (Exception ignored) {
+                }
                 try {
                     syncCourseSpecificData();
-                } catch (Exception ignored) {}
-                
+                } catch (Exception ignored) {
+                }
+
                 // Pre-download COMSATS logo for PDF exports
                 try {
-                    byte[] logoBytes = portalRepository.fetchPhotoBytes("https://sis.cuiatd.edu.pk/resources/images/CIITLogo_Plain.png");
+                    byte[] logoBytes = portalRepository
+                            .fetchPhotoBytes("https://sis.cuiatd.edu.pk/resources/images/CIITLogo_Plain.png");
                     if (logoBytes != null && logoBytes.length > 0) {
-                        java.nio.file.Files.write(java.nio.file.Path.of(com.assignly.util.AppDirectoryHelper.getAppDataDir(), "cui_logo.png"), logoBytes);
+                        java.nio.file.Files.write(java.nio.file.Path
+                                .of(com.assignly.util.AppDirectoryHelper.getAppDataDir(), "cui_logo.png"), logoBytes);
                     }
-                } catch (Exception ignored) {}
-                
+                } catch (Exception ignored) {
+                }
+
                 // Fetch profile picture if not already fetched
                 String photoUrl = portalRepository.getCurrentStudentPhotoUrl();
                 if (photoUrl != null && !photoUrl.isBlank()) {
@@ -821,18 +886,18 @@ public class AppContext {
         paletteSearchField = new TextField();
         paletteSearchField.setPromptText("Search anything...");
         paletteSearchField.setStyle(
-            "-fx-background-color: transparent;" +
-            "-fx-border-width: 0;" +
-            "-fx-font-size: 16px;" +
-            "-fx-text-fill: -color-text-main;" +
-            "-fx-padding: 16 12 16 4;"
-        );
+                "-fx-background-color: transparent;" +
+                        "-fx-border-width: 0;" +
+                        "-fx-font-size: 16px;" +
+                        "-fx-text-fill: -color-text-main;" +
+                        "-fx-padding: 16 12 16 4;");
 
         Label searchIcon = new Label("🔍");
         searchIcon.setStyle("-fx-font-size: 18px; -fx-text-fill: -color-text-muted; -fx-padding: 0 0 0 16;");
 
         Button clearBtn = new Button("❌");
-        clearBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: -color-text-muted; -fx-font-size: 14px; -fx-cursor: hand; -fx-padding: 0 16 0 0;");
+        clearBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: -color-text-muted; -fx-font-size: 14px; -fx-cursor: hand; -fx-padding: 0 16 0 0;");
         clearBtn.visibleProperty().bind(paletteSearchField.textProperty().isNotEmpty());
         clearBtn.setOnAction(e -> {
             paletteSearchField.clear();
@@ -856,10 +921,11 @@ public class AppContext {
 
         Label guideLabel = new Label("↑↓ Navigate  •  Double-Click Open  •  Esc Close");
         guideLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-muted; -fx-padding: 8 16;");
-        
+
         HBox footerBar = new HBox(guideLabel);
         footerBar.setAlignment(Pos.CENTER_RIGHT);
-        footerBar.setStyle("-fx-background-color: -color-bg-main; -fx-background-radius: 0 0 16 16; -fx-border-color: -color-border; -fx-border-width: 1 0 0 0;");
+        footerBar.setStyle(
+                "-fx-background-color: -color-bg-main; -fx-background-radius: 0 0 16 16; -fx-border-color: -color-border; -fx-border-width: 1 0 0 0;");
 
         // Centered glassmorphic palette card VBox
         paletteCard = new VBox(0, topBar, divider, searchResults, footerBar);
@@ -889,7 +955,7 @@ public class AppContext {
                 hideSearchPopup();
             }
         });
-        
+
         // Handle global Escape key press inside overlay
         overlay.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) {
@@ -904,7 +970,7 @@ public class AppContext {
                 int curIdx = searchResults.getSelectionModel().getSelectedIndex();
                 int itemsSize = filteredSearchItems.size();
                 int oldIdx = oldVal == null ? -1 : filteredSearchItems.indexOf(oldVal);
-                
+
                 if (oldIdx < curIdx) {
                     // Moving DOWN
                     int nextIdx = curIdx + 1;
@@ -953,7 +1019,8 @@ public class AppContext {
                 } else if (item.action() == null) {
                     // Category Header
                     Label headerLabel = new Label(item.title().toUpperCase());
-                    headerLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted; -fx-padding: 8 12 4 12;");
+                    headerLabel.setStyle(
+                            "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -color-text-muted; -fx-padding: 8 12 4 12;");
                     setGraphic(headerLabel);
                     setText(null);
                     setMouseTransparent(true);
@@ -962,44 +1029,47 @@ public class AppContext {
                 } else {
                     setMouseTransparent(false);
                     setFocusTraversable(true);
-                    
+
                     Label iconLabel = new Label(item.icon());
                     iconLabel.setStyle("-fx-font-size: 16px; -fx-min-width: 24px;");
-                    
+
                     Label titleLabel = new Label(item.title());
-                    
+
                     String sub = item.category();
                     if (item.parentPath() != null && !item.parentPath().isBlank()) {
                         sub += " • " + item.parentPath();
                     }
                     Label subLabel = new Label(sub);
-                    
+
                     VBox textGroup = new VBox(2, titleLabel, subLabel);
-                    
+
                     HBox itemRow = new HBox(12, iconLabel, textGroup);
                     itemRow.setAlignment(Pos.CENTER_LEFT);
                     HBox.setHgrow(textGroup, Priority.ALWAYS);
-                    
+
                     if (item.statusBadge() != null && !item.statusBadge().isBlank()) {
                         Label badge = new Label(item.statusBadge());
                         if (item.statusColor() != null) {
                             badge.setStyle(item.statusColor());
                         } else {
-                            badge.setStyle("-fx-background-color: rgba(0, 70, 67, 0.08); -fx-text-fill: -color-accent; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;");
+                            badge.setStyle(
+                                    "-fx-background-color: rgba(0, 70, 67, 0.08); -fx-text-fill: -color-accent; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;");
                         }
                         itemRow.getChildren().add(badge);
                     }
-                    
+
                     if (isSelected()) {
                         titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: white;");
                         subLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: rgba(255, 255, 255, 0.7);");
                         iconLabel.setStyle("-fx-font-size: 16px; -fx-min-width: 24px; -fx-text-fill: white;");
                     } else {
-                        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: -color-text-main;");
+                        titleLabel.setStyle(
+                                "-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: -color-text-main;");
                         subLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -color-text-muted;");
-                        iconLabel.setStyle("-fx-font-size: 16px; -fx-min-width: 24px; -fx-text-fill: -color-text-main;");
+                        iconLabel
+                                .setStyle("-fx-font-size: 16px; -fx-min-width: 24px; -fx-text-fill: -color-text-main;");
                     }
-                    
+
                     setGraphic(itemRow);
                     setText(null);
                     setStyle("");
@@ -1037,7 +1107,8 @@ public class AppContext {
                 if (!filteredSearchItems.isEmpty()) {
                     searchResults.requestFocus();
                     int startIdx = 0;
-                    while (startIdx < filteredSearchItems.size() && filteredSearchItems.get(startIdx).action() == null) {
+                    while (startIdx < filteredSearchItems.size()
+                            && filteredSearchItems.get(startIdx).action() == null) {
                         startIdx++;
                     }
                     if (startIdx < filteredSearchItems.size()) {
@@ -1048,7 +1119,8 @@ public class AppContext {
             } else if (e.getCode() == KeyCode.ENTER) {
                 if (!filteredSearchItems.isEmpty()) {
                     int startIdx = 0;
-                    while (startIdx < filteredSearchItems.size() && filteredSearchItems.get(startIdx).action() == null) {
+                    while (startIdx < filteredSearchItems.size()
+                            && filteredSearchItems.get(startIdx).action() == null) {
                         startIdx++;
                     }
                     if (startIdx < filteredSearchItems.size()) {
@@ -1067,70 +1139,77 @@ public class AppContext {
     }
 
     private void showSearchPopup() {
-        if (stage == null || stage.getScene() == null || mainLayout == null || overlay == null) return;
-        
+        if (stage == null || stage.getScene() == null || mainLayout == null || overlay == null)
+            return;
+
         StackPane sceneRoot = (StackPane) stage.getScene().getRoot();
-        if (sceneRoot.getChildren().contains(overlay)) return;
-        
+        if (sceneRoot.getChildren().contains(overlay))
+            return;
+
         refreshSearchItems();
         paletteSearchField.clear();
         filteredSearchItems.clear();
         updateSearchResults(""); // Trigger Empty State populate initially
-        
-        // Take a static snapshot of the live layout to avoid WebView live blur rendering glitches
+
+        // Take a static snapshot of the live layout to avoid WebView live blur
+        // rendering glitches
         WritableImage snapshot = mainLayout.snapshot(null, null);
         blurBackground.setImage(snapshot);
-        
+
         // Match search overlay size exactly to the scene client area
         double width = stage.getScene().getWidth();
         double height = stage.getScene().getHeight();
-        
+
         overlay.setPrefSize(width, height);
         overlay.setMinSize(width, height);
         overlay.setMaxSize(width, height);
-        
+
         blurBackground.setFitWidth(width);
         blurBackground.setFitHeight(height);
-        
-        // Add overlay to scene root StackPane on top of app layout but below toast alert layer
-        if (notificationService.getToastContainer() != null && sceneRoot.getChildren().contains(notificationService.getToastContainer())) {
+
+        // Add overlay to scene root StackPane on top of app layout but below toast
+        // alert layer
+        if (notificationService.getToastContainer() != null
+                && sceneRoot.getChildren().contains(notificationService.getToastContainer())) {
             int toastIdx = sceneRoot.getChildren().indexOf(notificationService.getToastContainer());
             sceneRoot.getChildren().add(toastIdx, overlay);
         } else {
             sceneRoot.getChildren().add(overlay);
         }
-        
+
         // Premium opening scale and fade parallel transition
         paletteCard.setOpacity(0.0);
         paletteCard.setScaleX(0.95);
         paletteCard.setScaleY(0.95);
-        
+
         FadeTransition ft = new FadeTransition(Duration.millis(200), paletteCard);
         ft.setToValue(1.0);
-        
+
         javafx.animation.ScaleTransition st = new javafx.animation.ScaleTransition(Duration.millis(200), paletteCard);
         st.setToX(1.0);
         st.setToY(1.0);
-        
+
         ParallelTransition pt = new ParallelTransition(ft, st);
         pt.play();
-        
+
         Platform.runLater(() -> paletteSearchField.requestFocus());
     }
 
     private void hideSearchPopup() {
-        if (stage == null || stage.getScene() == null) return;
+        if (stage == null || stage.getScene() == null)
+            return;
         StackPane sceneRoot = (StackPane) stage.getScene().getRoot();
-        if (!sceneRoot.getChildren().contains(overlay)) return;
-        
+        if (!sceneRoot.getChildren().contains(overlay))
+            return;
+
         // Closing exit transition
         FadeTransition ft = new FadeTransition(Duration.millis(150), paletteCard);
         ft.setToValue(0.0);
-        
+
         javafx.animation.ScaleTransition st = new javafx.animation.ScaleTransition(Duration.millis(150), paletteCard);
         st.setToX(0.95);
         st.setToY(0.95);
-        
+
         ParallelTransition pt = new ParallelTransition(ft, st);
         pt.setOnFinished(e -> {
             sceneRoot.getChildren().remove(overlay);
@@ -1140,9 +1219,11 @@ public class AppContext {
     }
 
     private void activateSelectedSearchItem() {
-        if (searchResults == null) return;
+        if (searchResults == null)
+            return;
         SearchItem item = searchResults.getSelectionModel().getSelectedItem();
-        if (item == null || item.action() == null) return;
+        if (item == null || item.action() == null)
+            return;
         hideSearchPopup();
         paletteSearchField.clear();
         item.action().run();
@@ -1153,51 +1234,66 @@ public class AppContext {
         if (trimmed.isEmpty()) {
             // Display empty state: Recent Searches & Suggested Shortcuts
             List<SearchItem> emptyState = new ArrayList<>();
-            
+
             // Recent Searches
             emptyState.add(new SearchItem(null, "Recent Searches", "Header", null, null, null, "", null));
-            emptyState.add(new SearchItem("🕒", "Data Structures Marks", "Recent Search", "Courses • Data Structures", null, null, "", () -> navigateToCourseMarks("Data Structures")));
-            emptyState.add(new SearchItem("🕒", "OOP Assignment", "Recent Search", "Course Portal • Assignments", null, null, "", () -> { setPendingPortalTab("portal_assignments"); navigateTo("portal"); }));
-            emptyState.add(new SearchItem("🕒", "Shining Star Scholarship", "Recent Search", "Scholarships • Status", "Approved", "-fx-background-color: #def7ec; -fx-text-fill: #03543f; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;", "", () -> { setPendingScholarshipTab("status"); setPendingSearchHighlight("Shining"); navigateTo("scholarship"); }));
-            
+            emptyState.add(new SearchItem("🕒", "Data Structures Marks", "Recent Search", "Courses • Data Structures",
+                    null, null, "", () -> navigateToCourseMarks("Data Structures")));
+            emptyState.add(new SearchItem("🕒", "OOP Assignment", "Recent Search", "Course Portal • Assignments", null,
+                    null, "", () -> {
+                        setPendingPortalTab("portal_assignments");
+                        navigateTo("portal");
+                    }));
+            emptyState.add(new SearchItem("🕒", "Shining Star Scholarship", "Recent Search", "Scholarships • Status",
+                    "Approved",
+                    "-fx-background-color: #def7ec; -fx-text-fill: #03543f; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;",
+                    "", () -> {
+                        setPendingScholarshipTab("status");
+                        setPendingSearchHighlight("Shining");
+                        navigateTo("scholarship");
+                    }));
+
             // Suggested Shortcuts
             emptyState.add(new SearchItem(null, "Suggested", "Header", null, null, null, "", null));
-            emptyState.add(new SearchItem("📊", "Academic Results", "Suggested Shortcut", "Result Portal", null, null, "", () -> navigateTo("result")));
-            emptyState.add(new SearchItem("📘", "Course Portal", "Suggested Shortcut", "Course Portal", null, null, "", () -> navigateTo("portal")));
-            emptyState.add(new SearchItem("🎓", "Scholarships", "Suggested Shortcut", "Scholarship Portal", null, null, "", () -> navigateTo("scholarship")));
-            emptyState.add(new SearchItem("📅", "Attendance", "Suggested Shortcut", "Timetable & Attendance", null, null, "", () -> navigateTo("timetable")));
-            
+            emptyState.add(new SearchItem("📊", "Academic Results", "Suggested Shortcut", "Result Portal", null, null,
+                    "", () -> navigateTo("result")));
+            emptyState.add(new SearchItem("📘", "Course Portal", "Suggested Shortcut", "Course Portal", null, null, "",
+                    () -> navigateTo("portal")));
+            emptyState.add(new SearchItem("🎓", "Scholarships", "Suggested Shortcut", "Scholarship Portal", null, null,
+                    "", () -> navigateTo("scholarship")));
+            emptyState.add(new SearchItem("📅", "Attendance", "Suggested Shortcut", "Timetable & Attendance", null,
+                    null, "", () -> navigateTo("timetable")));
+
             filteredSearchItems.setAll(emptyState);
             return;
         }
 
         String q = trimmed.toLowerCase();
         java.util.Map<String, java.util.List<SearchItem>> groupedMatches = new java.util.LinkedHashMap<>();
-        
+
         List<String> categoriesOrder = List.of(
-            "Module",
-            "Course",
-            "Sub Module",
-            "Assignment",
-            "MCQ Test",
-            "Subjective Test",
-            "Academic Result",
-            "Exam Schedule",
-            "Fee Challan",
-            "Payment Record",
-            "Scholarship",
-            "Announcement"
-        );
-        
+                "Module",
+                "Course",
+                "Sub Module",
+                "Assignment",
+                "MCQ Test",
+                "Subjective Test",
+                "Academic Result",
+                "Exam Schedule",
+                "Fee Challan",
+                "Payment Record",
+                "Scholarship",
+                "Announcement");
+
         for (String cat : categoriesOrder) {
             groupedMatches.put(cat, new ArrayList<>());
         }
         List<SearchItem> otherMatches = new ArrayList<>();
 
         for (SearchItem item : allSearchItems) {
-            boolean matches = item.title().toLowerCase().contains(q) || 
-                              item.category().toLowerCase().contains(q) || 
-                              item.keywords().contains(q);
+            boolean matches = item.title().toLowerCase().contains(q) ||
+                    item.category().toLowerCase().contains(q) ||
+                    item.keywords().contains(q);
             if (matches) {
                 List<SearchItem> catList = groupedMatches.get(item.category());
                 if (catList != null) {
@@ -1216,7 +1312,7 @@ public class AppContext {
                 flatList.addAll(list);
             }
         }
-        
+
         if (!otherMatches.isEmpty()) {
             flatList.add(new SearchItem(null, "OTHER RESULTS", "Other", null, null, null, "", null));
             flatList.addAll(otherMatches);
@@ -1230,33 +1326,45 @@ public class AppContext {
 
     private void refreshSearchItems() {
         List<SearchItem> items = new ArrayList<>();
-        
+
         // 1. Modules
-        items.add(new SearchItem("📊", "Dashboard", "Module", "Assignly", null, null, "dashboard panel main home", () -> navigateTo("dashboard")));
-        items.add(new SearchItem("📚", "Courses", "Module", "Assignly", null, null, "courses registered syllabus grade", () -> navigateTo("courses")));
-        items.add(new SearchItem("🌐", "Course Portal", "Module", "Assignly", null, null, "course portal online assignments tests", () -> navigateTo("portal")));
-        items.add(new SearchItem("💰", "Fee", "Module", "Assignly", null, null, "fee challenger challans payments history", () -> navigateTo("fee")));
-        items.add(new SearchItem("🏅", "Scholarship", "Module", "Assignly", null, null, "scholarship status general conditions", () -> navigateTo("scholarship")));
-        items.add(new SearchItem("📆", "Date Sheet", "Module", "Assignly", null, null, "datesheet exam paper schedules timetable", () -> navigateTo("datesheet")));
-        items.add(new SearchItem("⚙", "Settings", "Module", "Assignly", null, null, "settings profile password configuration", () -> navigateTo("settings")));
+        items.add(new SearchItem("📊", "Dashboard", "Module", "Assignly", null, null, "dashboard panel main home",
+                () -> navigateTo("dashboard")));
+        items.add(new SearchItem("📚", "Courses", "Module", "Assignly", null, null, "courses registered syllabus grade",
+                () -> navigateTo("courses")));
+        items.add(new SearchItem("🌐", "Course Portal", "Module", "Assignly", null, null,
+                "course portal online assignments tests", () -> navigateTo("portal")));
+        items.add(new SearchItem("💰", "Fee", "Module", "Assignly", null, null,
+                "fee challenger challans payments history", () -> navigateTo("fee")));
+        items.add(new SearchItem("🏅", "Scholarship", "Module", "Assignly", null, null,
+                "scholarship status general conditions", () -> navigateTo("scholarship")));
+        items.add(new SearchItem("📆", "Date Sheet", "Module", "Assignly", null, null,
+                "datesheet exam paper schedules timetable", () -> navigateTo("datesheet")));
+        items.add(new SearchItem("⚙", "Settings", "Module", "Assignly", null, null,
+                "settings profile password configuration", () -> navigateTo("settings")));
 
         // 2. Tab Submodules (Flat)
-        items.add(new SearchItem("🎓", "Result Card", "Sub Module", "Result Portal", null, null, "result transcript semester cgpa sgpa", () -> navigateTo("result")));
-        items.add(new SearchItem("📅", "Timetable Schedule", "Sub Module", "Timetable", null, null, "timetable weekly schedule lectures room", () -> navigateTo("timetable")));
-        items.add(new SearchItem("🎟", "Exam Entry Coupon", "Sub Module", "Exam Portal", null, null, "exam coupon entrance pass ticket", () -> navigateTo("examcoupon")));
-        items.add(new SearchItem("📱", "Mobile App Activation", "Sub Module", "Settings", null, null, "mobile app activation qr code scanner key", () -> navigateTo("mobileapp")));
+        items.add(new SearchItem("🎓", "Result Card", "Sub Module", "Result Portal", null, null,
+                "result transcript semester cgpa sgpa", () -> navigateTo("result")));
+        items.add(new SearchItem("📅", "Timetable Schedule", "Sub Module", "Timetable", null, null,
+                "timetable weekly schedule lectures room", () -> navigateTo("timetable")));
+        items.add(new SearchItem("🎟", "Exam Entry Coupon", "Sub Module", "Exam Portal", null, null,
+                "exam coupon entrance pass ticket", () -> navigateTo("examcoupon")));
+        items.add(new SearchItem("📱", "Mobile App Activation", "Sub Module", "Settings", null, null,
+                "mobile app activation qr code scanner key", () -> navigateTo("mobileapp")));
 
         // 3. Sub-Modules for each course
         List<String> cachedCourses = getCachedCourseNames();
         for (String course : cachedCourses) {
             String cleanCourse = course.replaceAll("\\s+", " ").trim();
-            items.add(new SearchItem("📊", cleanCourse + " Marks", "Sub Module", "Courses Portal", null, null, 
-                (cleanCourse + " marks midterm final sessional score grade").toLowerCase(), 
-                () -> navigateToCourseMarks(cleanCourse)));
-            
-            items.add(new SearchItem("📅", cleanCourse + " Class Proceedings", "Sub Module", "Courses Portal", null, null, 
-                (cleanCourse + " class proceedings attendance lecture timeline").toLowerCase(), 
-                () -> navigateToCourseProceedings(cleanCourse)));
+            items.add(new SearchItem("📊", cleanCourse + " Marks", "Sub Module", "Courses Portal", null, null,
+                    (cleanCourse + " marks midterm final sessional score grade").toLowerCase(),
+                    () -> navigateToCourseMarks(cleanCourse)));
+
+            items.add(
+                    new SearchItem("📅", cleanCourse + " Class Proceedings", "Sub Module", "Courses Portal", null, null,
+                            (cleanCourse + " class proceedings attendance lecture timeline").toLowerCase(),
+                            () -> navigateToCourseProceedings(cleanCourse)));
         }
 
         // 4. Specific Assignments (from DB cache)
@@ -1267,16 +1375,17 @@ public class AppContext {
                 String kw = (title + " " + desc + " assignment task course portal pending due").toLowerCase();
                 String status = ass.getStatus();
                 String badgeColor = status.equalsIgnoreCase("submitted")
-                    ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;"
-                    : "-fx-background-color: #fef3c7; -fx-text-fill: #b45309; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;";
-                
+                        ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;"
+                        : "-fx-background-color: #fef3c7; -fx-text-fill: #b45309; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;";
+
                 items.add(new SearchItem("✍", title, "Assignment", "Course Portal", status, badgeColor, kw, () -> {
                     setPendingPortalTab("portal_assign_summ");
                     setPendingSearchHighlight(title);
                     navigateTo("portal");
                 }));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         // 5. MCQ Tests (from cached HTML)
         dataCacheService.getCachedHtml("CTS/CTSdashboard.aspx").ifPresent(html -> {
@@ -1291,7 +1400,7 @@ public class AppContext {
                             String subject = tds.get(1).text().trim();
                             String testTitle = tds.get(2).text().trim();
                             String status = tds.get(4).text().trim();
-                            
+
                             String kw = (testTitle + " mcq quiz test " + subject + " portal " + status).toLowerCase();
                             items.add(new SearchItem("📝", testTitle, "MCQ Test", subject, status, null, kw, () -> {
                                 setPendingPortalTab("portal_mcq");
@@ -1301,7 +1410,8 @@ public class AppContext {
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 6. Subjective Tests (from cached HTML)
@@ -1317,26 +1427,30 @@ public class AppContext {
                             String subject = tds.get(1).text().trim();
                             String testTitle = tds.get(2).text().trim();
                             String status = tds.get(4).text().trim();
-                            
+
                             if (!testTitle.contains("No Subjective Test") && !testTitle.contains("No Assignment")) {
-                                String kw = (testTitle + " subjective quiz test assignment " + subject + " portal " + status).toLowerCase();
-                                items.add(new SearchItem("📝", testTitle, "Subjective Test", subject, status, null, kw, () -> {
-                                    setPendingPortalTab("portal_subjective");
-                                    setPendingSearchHighlight(testTitle);
-                                    navigateTo("portal");
-                                }));
+                                String kw = (testTitle + " subjective quiz test assignment " + subject + " portal "
+                                        + status).toLowerCase();
+                                items.add(new SearchItem("📝", testTitle, "Subjective Test", subject, status, null, kw,
+                                        () -> {
+                                            setPendingPortalTab("portal_subjective");
+                                            setPendingSearchHighlight(testTitle);
+                                            navigateTo("portal");
+                                        }));
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 7. Fee Challans (from cached HTML)
         dataCacheService.getCachedHtml("FeeChallans.aspx").ifPresent(html -> {
             try {
                 org.jsoup.nodes.Document doc = Jsoup.parse(html);
-                org.jsoup.select.Elements links = doc.select("a[id*=LinkButton], a[id*=btnDownload], a[id*=gvChallans]");
+                org.jsoup.select.Elements links = doc
+                        .select("a[id*=LinkButton], a[id*=btnDownload], a[id*=gvChallans]");
                 for (org.jsoup.nodes.Element link : links) {
                     String desc = link.text().trim();
                     if (!desc.isEmpty() && !desc.toLowerCase().contains("download")) {
@@ -1348,7 +1462,8 @@ public class AppContext {
                         }));
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 8. Payment Records (Fee History)
@@ -1358,11 +1473,13 @@ public class AppContext {
                 org.jsoup.select.Elements tables = doc.select("table");
                 for (org.jsoup.nodes.Element table : tables) {
                     org.jsoup.select.Elements rows = table.select("tr");
-                    if (rows.size() < 2) continue;
-                    
+                    if (rows.size() < 2)
+                        continue;
+
                     String text = table.text().toLowerCase();
-                    if (!text.contains("receipt") && !text.contains("challan") && !text.contains("amount")) continue;
-                    
+                    if (!text.contains("receipt") && !text.contains("challan") && !text.contains("amount"))
+                        continue;
+
                     for (int i = 1; i < rows.size(); i++) {
                         org.jsoup.select.Elements tds = rows.get(i).select("td");
                         if (tds.size() > 4) {
@@ -1370,20 +1487,23 @@ public class AppContext {
                             String semester = tds.get(1).text().trim();
                             String amount = tds.get(3).text().trim();
                             String date = tds.get(4).text().trim();
-                            
+
                             if (!receiptNo.isEmpty()) {
                                 String title = "Receipt #" + receiptNo + " (" + semester + ")";
-                                String kw = (receiptNo + " fee history payment record receipt " + semester + " " + amount + " " + date).toLowerCase();
-                                items.add(new SearchItem("💰", title, "Payment Record", "Fee Portal • " + date, "Rs. " + amount, null, kw, () -> {
-                                    setPendingFeeTab("fee_history");
-                                    setPendingSearchHighlight(receiptNo);
-                                    navigateTo("fee");
-                                }));
+                                String kw = (receiptNo + " fee history payment record receipt " + semester + " "
+                                        + amount + " " + date).toLowerCase();
+                                items.add(new SearchItem("💰", title, "Payment Record", "Fee Portal • " + date,
+                                        "Rs. " + amount, null, kw, () -> {
+                                            setPendingFeeTab("fee_history");
+                                            setPendingSearchHighlight(receiptNo);
+                                            navigateTo("fee");
+                                        }));
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 9. Scholarship Records
@@ -1393,11 +1513,13 @@ public class AppContext {
                 org.jsoup.select.Elements tables = doc.select("table");
                 for (org.jsoup.nodes.Element table : tables) {
                     org.jsoup.select.Elements rows = table.select("tr");
-                    if (rows.size() < 2) continue;
-                    
+                    if (rows.size() < 2)
+                        continue;
+
                     String text = table.text().toLowerCase();
-                    if (!text.contains("scholarship") && !text.contains("chequeno")) continue;
-                    
+                    if (!text.contains("scholarship") && !text.contains("chequeno"))
+                        continue;
+
                     for (int i = 1; i < rows.size(); i++) {
                         org.jsoup.select.Elements tds = rows.get(i).select("td");
                         if (tds.size() > 9) {
@@ -1406,27 +1528,30 @@ public class AppContext {
                             String session = tds.get(3).text().trim();
                             String total = tds.get(9).text().trim();
                             String cheque = tds.get(10).text().trim();
-                            
+
                             if (!name.isEmpty()) {
                                 String status = "Approved";
                                 if (!cheque.equalsIgnoreCase("N/A") && !cheque.isBlank()) {
                                     status = "Disbursed";
                                 }
-                                String statusColor = status.equals("Disbursed") 
-                                    ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;"
-                                    : "-fx-background-color: #dbeafe; -fx-text-fill: #1d4ed8; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;";
-                                    
-                                String kw = (name + " scholarship award " + session + " total " + total + " cheque " + cheque + " disbursed approved").toLowerCase();
-                                items.add(new SearchItem("🎓", name, "Scholarship", session + " • " + date, status, statusColor, kw, () -> {
-                                    setPendingScholarshipTab("status");
-                                    setPendingSearchHighlight(name);
-                                    navigateTo("scholarship");
-                                }));
+                                String statusColor = status.equals("Disbursed")
+                                        ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;"
+                                        : "-fx-background-color: #dbeafe; -fx-text-fill: #1d4ed8; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;";
+
+                                String kw = (name + " scholarship award " + session + " total " + total + " cheque "
+                                        + cheque + " disbursed approved").toLowerCase();
+                                items.add(new SearchItem("🎓", name, "Scholarship", session + " • " + date, status,
+                                        statusColor, kw, () -> {
+                                            setPendingScholarshipTab("status");
+                                            setPendingSearchHighlight(name);
+                                            navigateTo("scholarship");
+                                        }));
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 10. Date Sheet / Exams
@@ -1437,12 +1562,14 @@ public class AppContext {
                 String time = entry[2].trim();
                 String label = course + " Exam";
                 String kw = (course + " exam date sheet paper schedule room hall " + date + " " + time).toLowerCase();
-                items.add(new SearchItem("📆", label, "Exam Schedule", "Date Sheet • " + date + " @ " + time, "Exam", null, kw, () -> {
-                    setPendingSearchHighlight(course);
-                    navigateTo("examcoupon");
-                }));
+                items.add(new SearchItem("📆", label, "Exam Schedule", "Date Sheet • " + date + " @ " + time, "Exam",
+                        null, kw, () -> {
+                            setPendingSearchHighlight(course);
+                            navigateTo("examcoupon");
+                        }));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         // 11. Academic Results
         dataCacheService.getCachedHtml("StudentResultCard.aspx").ifPresent(html -> {
@@ -1451,19 +1578,22 @@ public class AppContext {
                 org.jsoup.select.Elements tables = doc.select("table");
                 for (org.jsoup.nodes.Element table : tables) {
                     org.jsoup.select.Elements rows = table.select("tr");
-                    if (rows.size() < 2) continue;
-                    
+                    if (rows.size() < 2)
+                        continue;
+
                     org.jsoup.select.Elements firstRowCells = rows.first().select("th, td");
                     boolean isTranscript = false;
                     for (org.jsoup.nodes.Element th : firstRowCells) {
                         String lower = th.text().toLowerCase();
-                        if (lower.contains("course") || lower.contains("credit") || lower.contains("marks") || lower.contains("grade")) {
+                        if (lower.contains("course") || lower.contains("credit") || lower.contains("marks")
+                                || lower.contains("grade")) {
                             isTranscript = true;
                             break;
                         }
                     }
-                    if (!isTranscript) continue;
-                    
+                    if (!isTranscript)
+                        continue;
+
                     String semesterTitle = "Semester Result";
                     org.jsoup.nodes.Element prev = table.previousElementSibling();
                     while (prev != null) {
@@ -1474,7 +1604,7 @@ public class AppContext {
                         }
                         prev = prev.previousElementSibling();
                     }
-                    
+
                     for (int i = 1; i < rows.size(); i++) {
                         org.jsoup.select.Elements tds = rows.get(i).select("td");
                         if (tds.size() > 4) {
@@ -1482,21 +1612,26 @@ public class AppContext {
                             String subject = tds.get(1).text().trim();
                             String grade = tds.get(3).text().trim();
                             String marks = tds.get(4).text().trim();
-                            
+
                             if (!subject.isEmpty() && !code.isEmpty()) {
                                 String label = subject + " (" + code + ")";
                                 String status = "Grade " + grade + " • " + marks + " Marks";
-                                String statusColor = grade.startsWith("A") ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;" : null;
-                                String kw = (subject + " " + code + " academic result transcript grade " + grade + " marks " + marks + " " + semesterTitle).toLowerCase();
-                                items.add(new SearchItem("📊", label, "Academic Result", semesterTitle, status, statusColor, kw, () -> {
-                                    setPendingSearchHighlight(subject);
-                                    navigateTo("result");
-                                }));
+                                String statusColor = grade.startsWith("A")
+                                        ? "-fx-background-color: #ccfbf1; -fx-text-fill: #0f766e; -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8; -fx-background-radius: 10;"
+                                        : null;
+                                String kw = (subject + " " + code + " academic result transcript grade " + grade
+                                        + " marks " + marks + " " + semesterTitle).toLowerCase();
+                                items.add(new SearchItem("📊", label, "Academic Result", semesterTitle, status,
+                                        statusColor, kw, () -> {
+                                            setPendingSearchHighlight(subject);
+                                            navigateTo("result");
+                                        }));
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
 
         // 12. Announcements
@@ -1510,14 +1645,11 @@ public class AppContext {
                     navigateTo("dashboard");
                 }));
             }
-        } catch (Exception ignored) {}
-
-
+        } catch (Exception ignored) {
+        }
 
         allSearchItems = items;
     }
-
-
 
     private void navigateToCourseMarks(String courseName) {
         pendingCoursesTab = "marks";
@@ -1533,13 +1665,15 @@ public class AppContext {
 
     private List<String[]> getCachedDateSheetEntries() {
         List<String[]> entries = new ArrayList<>();
-        String[] pages = {"DateSheet.aspx", "Datesheet.aspx", "ExamDateSheet.aspx", "ExamSchedule.aspx", "Dashboard.aspx"};
+        String[] pages = { "DateSheet.aspx", "Datesheet.aspx", "ExamDateSheet.aspx", "ExamSchedule.aspx",
+                "Dashboard.aspx" };
         for (String page : pages) {
             dataCacheService.getCachedHtml(page).ifPresent(html -> {
                 org.jsoup.nodes.Document doc = org.jsoup.Jsoup.parse(html);
                 for (org.jsoup.nodes.Element table : doc.select("table")) {
                     org.jsoup.select.Elements rows = table.select("tr");
-                    if (rows.size() < 2) continue;
+                    if (rows.size() < 2)
+                        continue;
 
                     // Skip profile table
                     boolean isProfile = false;
@@ -1550,10 +1684,12 @@ public class AppContext {
                             break;
                         }
                     }
-                    if (isProfile) continue;
+                    if (isProfile)
+                        continue;
 
                     org.jsoup.nodes.Element headerRow = rows.first();
-                    if (headerRow == null) continue;
+                    if (headerRow == null)
+                        continue;
                     org.jsoup.select.Elements headerCells = headerRow.select("th, td");
                     String headerText = headerRow.text().toLowerCase();
 
@@ -1561,34 +1697,44 @@ public class AppContext {
                             headerText.contains("date") || headerText.contains("exam") ||
                             headerText.contains("time") || headerText.contains("paper");
 
-                    if (!looksLikeDateSheet) continue;
+                    if (!looksLikeDateSheet)
+                        continue;
 
                     int courseIdx = -1, dateIdx = -1, timeIdx = -1;
                     for (int i = 0; i < headerCells.size(); i++) {
                         String h = headerCells.get(i).text().toLowerCase().trim();
-                        if (h.contains("course") || h.contains("subject") || h.contains("paper")) courseIdx = i;
-                        else if (h.contains("date")) dateIdx = i;
-                        else if (h.contains("time")) timeIdx = i;
+                        if (h.contains("course") || h.contains("subject") || h.contains("paper"))
+                            courseIdx = i;
+                        else if (h.contains("date"))
+                            dateIdx = i;
+                        else if (h.contains("time"))
+                            timeIdx = i;
                     }
 
                     if (courseIdx >= 0 || dateIdx >= 0) {
                         for (int r = 1; r < rows.size(); r++) {
                             org.jsoup.select.Elements cells = rows.get(r).select("td");
-                            if (cells.isEmpty()) continue;
+                            if (cells.isEmpty())
+                                continue;
 
-                            String course = (courseIdx >= 0 && courseIdx < cells.size()) ? cells.get(courseIdx).text().trim() : "";
-                            String date = (dateIdx >= 0 && dateIdx < cells.size()) ? cells.get(dateIdx).text().trim() : "";
-                            String time = (timeIdx >= 0 && timeIdx < cells.size()) ? cells.get(timeIdx).text().trim() : "";
+                            String course = (courseIdx >= 0 && courseIdx < cells.size())
+                                    ? cells.get(courseIdx).text().trim()
+                                    : "";
+                            String date = (dateIdx >= 0 && dateIdx < cells.size()) ? cells.get(dateIdx).text().trim()
+                                    : "";
+                            String time = (timeIdx >= 0 && timeIdx < cells.size()) ? cells.get(timeIdx).text().trim()
+                                    : "";
 
                             if (!course.isBlank() && !date.isBlank()) {
-                                entries.add(new String[]{course, date, time});
+                                entries.add(new String[] { course, date, time });
                             }
                         }
                         break;
                     }
                 }
             });
-            if (!entries.isEmpty()) break;
+            if (!entries.isEmpty())
+                break;
         }
         return entries;
     }
@@ -1596,13 +1742,13 @@ public class AppContext {
     private List<String> getCachedCourseNames() {
         Set<String> courses = new LinkedHashSet<>();
         String[] pages = {
-            "classproceedings.aspx",
-            "QAMarks.aspx",
-            "QASessMarks.aspx",
-            "QASessionMarks.aspx",
-            "Marks.aspx",
-            "CoursePortalContentsSummary.aspx",
-            "CoursePortal.aspx"
+                "classproceedings.aspx",
+                "QAMarks.aspx",
+                "QASessMarks.aspx",
+                "QASessionMarks.aspx",
+                "Marks.aspx",
+                "CoursePortalContentsSummary.aspx",
+                "CoursePortal.aspx"
         };
 
         for (String page : pages) {
@@ -1619,22 +1765,24 @@ public class AppContext {
             });
         }
 
-        // 100% UNIVERSAL DISCOVERY: Harvest course names from cached datesheet entries to index newly synced semesters instantly
+        // 100% UNIVERSAL DISCOVERY: Harvest course names from cached datesheet entries
+        // to index newly synced semesters instantly
         try {
             for (String[] entry : getCachedDateSheetEntries()) {
                 courses.add(entry[0].trim());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         return new ArrayList<>(courses);
     }
-    
+
     private void updateStatusIndicator() {
         boolean currentOnline = checkConnectivity();
         boolean changed = (this.isOnline != currentOnline);
         this.isOnline = currentOnline;
         Optional<LocalDateTime> lastSync = dataCacheService.getCacheTimestamp("Dashboard.aspx");
-        
+
         Platform.runLater(() -> {
             if (currentOnline) {
                 statusIndicator.setFill(javafx.scene.paint.Color.web("#10b981")); // Green
@@ -1643,7 +1791,7 @@ public class AppContext {
                 statusIndicator.setFill(javafx.scene.paint.Color.web("#ef4444")); // Red
                 statusLabel.setText("Offline — Cached Data");
             }
-            
+
             if (lastSync.isPresent()) {
                 java.time.Duration duration = java.time.Duration.between(lastSync.get(), LocalDateTime.now());
                 long minutes = duration.toMinutes();
@@ -1680,7 +1828,8 @@ public class AppContext {
 
     private VBox sidebarGroupHeader(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-text-fill: rgba(240, 237, 236, 0.4); -fx-font-size: 9px; -fx-font-weight: 800; -fx-padding: 14 6 4 6; -fx-letter-spacing: 0.5px;");
+        label.setStyle(
+                "-fx-text-fill: rgba(240, 237, 236, 0.4); -fx-font-size: 9px; -fx-font-weight: 800; -fx-padding: 14 6 4 6; -fx-letter-spacing: 0.5px;");
         return new VBox(label);
     }
 
@@ -1714,33 +1863,29 @@ public class AppContext {
 
         VBox academicsGroup = new VBox(2);
         academicsGroup.getChildren().addAll(
-            sidebarGroupHeader("ACADEMICS"),
-            dashboard,
-            courses,
-            result,
-            timetable
-        );
+                sidebarGroupHeader("ACADEMICS"),
+                dashboard,
+                courses,
+                result,
+                timetable);
 
         VBox financialGroup = new VBox(2);
         financialGroup.getChildren().addAll(
-            sidebarGroupHeader("FINANCIAL"),
-            fee,
-            scholarship
-        );
+                sidebarGroupHeader("FINANCIAL"),
+                fee,
+                scholarship);
 
         VBox servicesGroup = new VBox(2);
         servicesGroup.getChildren().addAll(
-            sidebarGroupHeader("SERVICES"),
-            portal,
-            examCoupon,
-            mobileApp
-        );
+                sidebarGroupHeader("SERVICES"),
+                portal,
+                examCoupon,
+                mobileApp);
 
         VBox systemGroup = new VBox(2);
         systemGroup.getChildren().addAll(
-            sidebarGroupHeader("SYSTEM"),
-            settings
-        );
+                sidebarGroupHeader("SYSTEM"),
+                settings);
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -1778,35 +1923,32 @@ public class AppContext {
 
         Button accountDropdownBtn = new Button("Account  ▼");
         accountDropdownBtn.setStyle(
-            "-fx-background-color: rgba(255,255,255,0.06);" +
-            "-fx-text-fill: rgba(255,255,255,0.8);" +
-            "-fx-cursor: hand;" +
-            "-fx-padding: 6 12;" +
-            "-fx-font-size: 11px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 6;" +
-            "-fx-max-width: infinity;"
-        );
+                "-fx-background-color: rgba(255,255,255,0.06);" +
+                        "-fx-text-fill: rgba(255,255,255,0.8);" +
+                        "-fx-cursor: hand;" +
+                        "-fx-padding: 6 12;" +
+                        "-fx-font-size: 11px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-background-radius: 6;" +
+                        "-fx-max-width: infinity;");
         accountDropdownBtn.setOnMouseEntered(e -> accountDropdownBtn.setStyle(
-            "-fx-background-color: rgba(255,255,255,0.12);" +
-            "-fx-text-fill: white;" +
-            "-fx-cursor: hand;" +
-            "-fx-padding: 6 12;" +
-            "-fx-font-size: 11px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 6;" +
-            "-fx-max-width: infinity;"
-        ));
+                "-fx-background-color: rgba(255,255,255,0.12);" +
+                        "-fx-text-fill: white;" +
+                        "-fx-cursor: hand;" +
+                        "-fx-padding: 6 12;" +
+                        "-fx-font-size: 11px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-background-radius: 6;" +
+                        "-fx-max-width: infinity;"));
         accountDropdownBtn.setOnMouseExited(e -> accountDropdownBtn.setStyle(
-            "-fx-background-color: rgba(255,255,255,0.06);" +
-            "-fx-text-fill: rgba(255,255,255,0.8);" +
-            "-fx-cursor: hand;" +
-            "-fx-padding: 6 12;" +
-            "-fx-font-size: 11px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 6;" +
-            "-fx-max-width: infinity;"
-        ));
+                "-fx-background-color: rgba(255,255,255,0.06);" +
+                        "-fx-text-fill: rgba(255,255,255,0.8);" +
+                        "-fx-cursor: hand;" +
+                        "-fx-padding: 6 12;" +
+                        "-fx-font-size: 11px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-background-radius: 6;" +
+                        "-fx-max-width: infinity;"));
 
         VBox accountDropdownContent = new VBox(4);
         accountDropdownContent.setVisible(false);
@@ -1814,24 +1956,33 @@ public class AppContext {
         accountDropdownContent.setPadding(new Insets(4, 0, 4, 10));
 
         Button subProfileBtn = new Button("👤   Profile");
-        subProfileBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
-        subProfileBtn.setOnMouseEntered(e -> subProfileBtn.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
-        subProfileBtn.setOnMouseExited(e -> subProfileBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
+        subProfileBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
+        subProfileBtn.setOnMouseEntered(e -> subProfileBtn.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.06); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
+        subProfileBtn.setOnMouseExited(e -> subProfileBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
         subProfileBtn.setOnAction(e -> {
             setPendingSettingsSubTab("profile");
             navigateTo("settings");
         });
 
         Button subSettingsBtn = new Button("⚙   Settings");
-        subSettingsBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
-        subSettingsBtn.setOnMouseEntered(e -> subSettingsBtn.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
-        subSettingsBtn.setOnMouseExited(e -> subSettingsBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
+        subSettingsBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
+        subSettingsBtn.setOnMouseEntered(e -> subSettingsBtn.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.06); -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
+        subSettingsBtn.setOnMouseExited(e -> subSettingsBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
         subSettingsBtn.setOnAction(e -> navigateTo("settings"));
 
         Button subSignOutBtn = new Button("🚪   Sign Out");
-        subSignOutBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
-        subSignOutBtn.setOnMouseEntered(e -> subSignOutBtn.setStyle("-fx-background-color: rgba(255,100,100,0.12); -fx-text-fill: #ff6b6b; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
-        subSignOutBtn.setOnMouseExited(e -> subSignOutBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
+        subSignOutBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;");
+        subSignOutBtn.setOnMouseEntered(e -> subSignOutBtn.setStyle(
+                "-fx-background-color: rgba(255,100,100,0.12); -fx-text-fill: #ff6b6b; -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity; -fx-background-radius: 4;"));
+        subSignOutBtn.setOnMouseExited(e -> subSignOutBtn.setStyle(
+                "-fx-background-color: transparent; -fx-text-fill: rgba(255,255,255,0.7); -fx-cursor: hand; -fx-padding: 6 12; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-max-width: infinity;"));
         subSignOutBtn.setOnAction(e -> {
             credentialManager.clearRememberMe();
             clearSessionCredentials();
@@ -1850,16 +2001,18 @@ public class AppContext {
                 accountDropdownContent.setVisible(true);
                 accountDropdownContent.setManaged(true);
                 accountDropdownBtn.setText("Account  ▲");
-                
+
                 // Dropdown fade transition
-                javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(javafx.util.Duration.millis(150), accountDropdownContent);
+                javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(
+                        javafx.util.Duration.millis(150), accountDropdownContent);
                 ft.setFromValue(0.0);
                 ft.setToValue(1.0);
-                
-                javafx.animation.TranslateTransition tt = new javafx.animation.TranslateTransition(javafx.util.Duration.millis(150), accountDropdownContent);
+
+                javafx.animation.TranslateTransition tt = new javafx.animation.TranslateTransition(
+                        javafx.util.Duration.millis(150), accountDropdownContent);
                 tt.setFromY(-5);
                 tt.setToY(0);
-                
+
                 javafx.animation.ParallelTransition pt = new javafx.animation.ParallelTransition(ft, tt);
                 pt.play();
             }
@@ -1869,15 +2022,15 @@ public class AppContext {
         profileFooter.getStyleClass().add("sidebar-profile-footer");
         profileFooter.setPadding(new Insets(12, 10, 12, 10));
         profileFooter.setStyle(
-            "-fx-background-color: rgba(0, 0, 0, 0.15);" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: rgba(255,255,255,0.08);" +
-            "-fx-border-width: 1;" +
-            "-fx-border-radius: 8;"
-        );
+                "-fx-background-color: rgba(0, 0, 0, 0.15);" +
+                        "-fx-background-radius: 8;" +
+                        "-fx-border-color: rgba(255,255,255,0.08);" +
+                        "-fx-border-width: 1;" +
+                        "-fx-border-radius: 8;");
         VBox.setMargin(profileFooter, new Insets(12, 4, 0, 4));
 
-        sb.getChildren().addAll(brandBox, academicsGroup, financialGroup, servicesGroup, systemGroup, spacer, new Separator(), profileFooter);
+        sb.getChildren().addAll(brandBox, academicsGroup, financialGroup, servicesGroup, systemGroup, spacer,
+                new Separator(), profileFooter);
         return sb;
     }
 
@@ -1917,9 +2070,10 @@ public class AppContext {
             return;
         }
 
-        if (isSyncing) return;
+        if (isSyncing)
+            return;
         isSyncing = true;
-        
+
         Platform.runLater(() -> {
             if (syncPortalBtn != null) {
                 syncPortalBtn.setDisable(true);
@@ -1930,25 +2084,25 @@ public class AppContext {
 
         new Thread(() -> {
             String[] urlsToSync = {
-                "Dashboard.aspx",
-                "CoursePortal.aspx",
-                "Timetable.aspx",
-                "FeeChallans.aspx",
-                "FeeHistorySFMS.aspx",
-                "StudentResultCard.aspx",
-                "DateSheet.aspx",
-                "Summary.aspx",
-                "classproceedings.aspx",
-                "QAMarks.aspx",
-                "EntryCouponSelect.aspx",
-                "EntryCouponWithQR.aspx",
-                "AddCellEmailInfo.aspx",
-                "LoginHistory.aspx",
-                "scholarship/ViewScholarshipStatuse.aspx",
-                "CTS/CTSdashboard.aspx",
-                "CoursePortal.aspx?isTest=1",
-                "CoursePortalContentsSummary.aspx",
-                "CoursePortalPendingAssignments.aspx"
+                    "Dashboard.aspx",
+                    "CoursePortal.aspx",
+                    "Timetable.aspx",
+                    "FeeChallans.aspx",
+                    "FeeHistorySFMS.aspx",
+                    "StudentResultCard.aspx",
+                    "DateSheet.aspx",
+                    "Summary.aspx",
+                    "classproceedings.aspx",
+                    "QAMarks.aspx",
+                    "EntryCouponSelect.aspx",
+                    "EntryCouponWithQR.aspx",
+                    "AddCellEmailInfo.aspx",
+                    "LoginHistory.aspx",
+                    "scholarship/ViewScholarshipStatuse.aspx",
+                    "CTS/CTSdashboard.aspx",
+                    "CoursePortal.aspx?isTest=1",
+                    "CoursePortalContentsSummary.aspx",
+                    "CoursePortalPendingAssignments.aspx"
             };
 
             int total = urlsToSync.length;
@@ -1960,8 +2114,9 @@ public class AppContext {
                 String url = urlsToSync[i];
                 try {
                     fetchAndCacheHtml(url);
-                } catch (Exception ignored) {}
-                
+                } catch (Exception ignored) {
+                }
+
                 Platform.runLater(() -> {
                     if (syncPortalBtn != null) {
                         syncPortalBtn.setText("🔄 Syncing (" + currentProgress + "%)...");
@@ -1979,14 +2134,19 @@ public class AppContext {
                         updateSidebarProfile(name, program);
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             try {
-                byte[] logoBytes = portalRepository.fetchPhotoBytes("https://sis.cuiatd.edu.pk/resources/images/CIITLogo_Plain.png");
+                byte[] logoBytes = portalRepository
+                        .fetchPhotoBytes("https://sis.cuiatd.edu.pk/resources/images/CIITLogo_Plain.png");
                 if (logoBytes != null && logoBytes.length > 0) {
-                    java.nio.file.Files.write(java.nio.file.Path.of(com.assignly.util.AppDirectoryHelper.getAppDataDir(), "cui_logo.png"), logoBytes);
+                    java.nio.file.Files.write(
+                            java.nio.file.Path.of(com.assignly.util.AppDirectoryHelper.getAppDataDir(), "cui_logo.png"),
+                            logoBytes);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             String photoUrl = portalRepository.getCurrentStudentPhotoUrl();
             if (photoUrl != null && !photoUrl.isBlank()) {
@@ -2013,7 +2173,8 @@ public class AppContext {
             }
             try {
                 syncCourseSpecificData();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             isSyncing = false;
 
@@ -2063,14 +2224,13 @@ public class AppContext {
 
         syncPortalBtn = new Button("🔄 Sync Portal");
         syncPortalBtn.setStyle(
-            "-fx-background-color: -color-accent;" +
-            "-fx-text-fill: white;" +
-            "-fx-font-weight: bold;" +
-            "-fx-font-size: 11px;" +
-            "-fx-padding: 6 14;" +
-            "-fx-background-radius: 6;" +
-            "-fx-cursor: hand;"
-        );
+                "-fx-background-color: -color-accent;" +
+                        "-fx-text-fill: white;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-font-size: 11px;" +
+                        "-fx-padding: 6 14;" +
+                        "-fx-background-radius: 6;" +
+                        "-fx-cursor: hand;");
         syncPortalBtn.setOnMouseEntered(e -> syncPortalBtn.setOpacity(0.9));
         syncPortalBtn.setOnMouseExited(e -> syncPortalBtn.setOpacity(1.0));
         syncPortalBtn.setOnAction(e -> syncPortalData());
@@ -2095,7 +2255,8 @@ public class AppContext {
     }
 
     private void updateActiveNavState(Parent parent, String tabId) {
-        if (parent == null) return;
+        if (parent == null)
+            return;
         for (javafx.scene.Node node : parent.getChildrenUnmodifiable()) {
             if (node instanceof Button btn && btn.getStyleClass().contains("sidebar-button")) {
                 btn.getStyleClass().remove("sidebar-button-active");
@@ -2123,14 +2284,14 @@ public class AppContext {
                 pendingCoursesTab = null;
                 pendingCourseQuery = null;
                 yield (tab != null || query != null)
-                    ? new CoursesTabView(this, tab, query).getRoot()
-                    : new CoursesTabView(this).getRoot();
+                        ? new CoursesTabView(this, tab, query).getRoot()
+                        : new CoursesTabView(this).getRoot();
             }
             case "portal" -> {
                 String initialTab = getPendingPortalTab();
                 yield (initialTab != null && !initialTab.isBlank())
-                    ? new CoursePortalTabView(this, initialTab).getRoot()
-                    : new CoursePortalTabView(this).getRoot();
+                        ? new CoursePortalTabView(this, initialTab).getRoot()
+                        : new CoursePortalTabView(this).getRoot();
             }
             case "examcoupon" -> new ExamCouponTabView(this).getRoot();
             case "mobileapp" -> new MobileAppActivationTabView(this).getRoot();
@@ -2139,14 +2300,14 @@ public class AppContext {
             case "fee" -> {
                 String initialTab = getPendingFeeTab();
                 yield (initialTab != null && !initialTab.isBlank())
-                    ? new FeeTabView(this, initialTab).getRoot()
-                    : new FeeTabView(this).getRoot();
+                        ? new FeeTabView(this, initialTab).getRoot()
+                        : new FeeTabView(this).getRoot();
             }
             case "scholarship" -> {
                 String initialTab = getPendingScholarshipTab();
                 yield (initialTab != null && !initialTab.isBlank())
-                    ? new ScholarshipTabView(this, initialTab).getRoot()
-                    : new ScholarshipTabView(this).getRoot();
+                        ? new ScholarshipTabView(this, initialTab).getRoot()
+                        : new ScholarshipTabView(this).getRoot();
             }
             case "settings" -> new SettingsTabView(this).getRoot();
             default -> null;
@@ -2154,15 +2315,17 @@ public class AppContext {
 
         if (newTab != null) {
             contentArea.getChildren().setAll(newTab);
-            
-            javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(javafx.util.Duration.millis(250), newTab);
+
+            javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(javafx.util.Duration.millis(250),
+                    newTab);
             ft.setFromValue(0.0);
             ft.setToValue(1.0);
-            
-            javafx.animation.TranslateTransition tt = new javafx.animation.TranslateTransition(javafx.util.Duration.millis(250), newTab);
+
+            javafx.animation.TranslateTransition tt = new javafx.animation.TranslateTransition(
+                    javafx.util.Duration.millis(250), newTab);
             tt.setFromY(15);
             tt.setToY(0);
-            
+
             javafx.animation.ParallelTransition pt = new javafx.animation.ParallelTransition(ft, tt);
             pt.play();
         }
@@ -2173,33 +2336,54 @@ public class AppContext {
         pendingPortalTab = null;
         return t;
     }
-    public void setPendingPortalTab(String t) { this.pendingPortalTab = t; }
+
+    public void setPendingPortalTab(String t) {
+        this.pendingPortalTab = t;
+    }
 
     public String getPendingFeeTab() {
         String t = pendingFeeTab;
         pendingFeeTab = null;
         return t;
     }
-    public void setPendingFeeTab(String t) { this.pendingFeeTab = t; }
+
+    public void setPendingFeeTab(String t) {
+        this.pendingFeeTab = t;
+    }
 
     public String getPendingScholarshipTab() {
         String t = pendingScholarshipTab;
         pendingScholarshipTab = null;
         return t;
     }
-    public void setPendingScholarshipTab(String t) { this.pendingScholarshipTab = t; }
+
+    public void setPendingScholarshipTab(String t) {
+        this.pendingScholarshipTab = t;
+    }
 
     public String getPendingSearchHighlight() {
         return pendingSearchHighlight;
     }
-    public void setPendingSearchHighlight(String q) { this.pendingSearchHighlight = q; }
-    public void clearPendingSearchHighlight() { this.pendingSearchHighlight = null; }
 
-    public String getPendingSettingsSubTab() { return pendingSettingsSubTab; }
-    public void setPendingSettingsSubTab(String val) { this.pendingSettingsSubTab = val; }
-    public void clearPendingSettingsSubTab() { this.pendingSettingsSubTab = null; }
+    public void setPendingSearchHighlight(String q) {
+        this.pendingSearchHighlight = q;
+    }
 
+    public void clearPendingSearchHighlight() {
+        this.pendingSearchHighlight = null;
+    }
 
+    public String getPendingSettingsSubTab() {
+        return pendingSettingsSubTab;
+    }
+
+    public void setPendingSettingsSubTab(String val) {
+        this.pendingSettingsSubTab = val;
+    }
+
+    public void clearPendingSettingsSubTab() {
+        this.pendingSettingsSubTab = null;
+    }
 
     // ---------- Scene ----------
     public void setScene(Parent contentRoot, String title) {
@@ -2210,9 +2394,10 @@ public class AppContext {
         contentRoot.getStyleClass().add("app-root");
 
         HBox titleBar = buildCustomTitleBar();
-        // Force the title bar to render on top to prevent overlapping shapes from blocking clicks
+        // Force the title bar to render on top to prevent overlapping shapes from
+        // blocking clicks
         titleBar.setViewOrder(-1);
-        
+
         VBox mainLayout = new VBox();
         mainLayout.getChildren().addAll(titleBar, contentRoot);
         VBox.setVgrow(contentRoot, Priority.ALWAYS);
@@ -2223,8 +2408,9 @@ public class AppContext {
         Scene scene = new Scene(root, width, height);
         scene.setFill(javafx.scene.paint.Color.TRANSPARENT);
         URL css = getClass().getResource("/com/assignly/styles/app.css");
-        if (css != null) scene.getStylesheets().add(css.toExternalForm());
-        
+        if (css != null)
+            scene.getStylesheets().add(css.toExternalForm());
+
         // Dark mode hook (we will implement this fully later)
         applyTheme(scene);
 
@@ -2239,7 +2425,8 @@ public class AppContext {
         titleBar.setPrefHeight(32);
         titleBar.setMinHeight(32);
         titleBar.setMaxHeight(32);
-        titleBar.setStyle("-fx-background-color: -color-bg-sidebar; -fx-border-color: -color-border; -fx-border-width: 0 0 1 0;");
+        titleBar.setStyle(
+                "-fx-background-color: -color-bg-sidebar; -fx-border-color: -color-border; -fx-border-width: 0 0 1 0;");
 
         // 1. Logo
         ImageView logoView = new ImageView();
@@ -2280,9 +2467,10 @@ public class AppContext {
         minBtn.setMaxSize(45, 32);
         minBtn.setCursor(javafx.scene.Cursor.HAND);
         minBtn.setFocusTraversable(false);
-        
+
         Label minIcon = new Label("🗕");
-        minIcon.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
+        minIcon.setStyle(
+                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
         minBtn.setGraphic(minIcon);
 
         minBtn.setStyle(controlNormalStyle);
@@ -2303,23 +2491,28 @@ public class AppContext {
         maxBtn.setMaxSize(45, 32);
         maxBtn.setCursor(javafx.scene.Cursor.HAND);
         maxBtn.setFocusTraversable(false);
-        
+
         Label maxIcon = new Label("🗖");
-        maxIcon.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
+        maxIcon.setStyle(
+                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
         maxBtn.setGraphic(maxIcon);
 
         maxBtn.setStyle(controlNormalStyle);
         maxBtn.setOnMouseEntered(e -> {
-            if (!maxBtn.isDisable()) maxBtn.setStyle(controlHoverStyle);
+            if (!maxBtn.isDisable())
+                maxBtn.setStyle(controlHoverStyle);
         });
         maxBtn.setOnMouseExited(e -> {
-            if (!maxBtn.isDisable()) maxBtn.setStyle(controlNormalStyle);
+            if (!maxBtn.isDisable())
+                maxBtn.setStyle(controlNormalStyle);
         });
         maxBtn.setOnMousePressed(e -> {
-            if (!maxBtn.isDisable()) maxBtn.setStyle(controlPressedStyle);
+            if (!maxBtn.isDisable())
+                maxBtn.setStyle(controlPressedStyle);
         });
         maxBtn.setOnMouseReleased(e -> {
-            if (!maxBtn.isDisable()) maxBtn.setStyle(controlNormalStyle);
+            if (!maxBtn.isDisable())
+                maxBtn.setStyle(controlNormalStyle);
         });
         maxBtn.setOnAction(e -> {
             if (stage.isResizable() && stage.getMinWidth() != stage.getMaxWidth()) {
@@ -2329,9 +2522,8 @@ public class AppContext {
 
         // Bind disable status to Stage.resizableProperty().not()
         maxBtn.disableProperty().bind(
-            stage.resizableProperty().not()
-            .or(stage.minWidthProperty().isEqualTo(stage.maxWidthProperty()))
-        );
+                stage.resizableProperty().not()
+                        .or(stage.minWidthProperty().isEqualTo(stage.maxWidthProperty())));
         maxBtn.disableProperty().addListener((obs, oldVal, newVal) -> {
             maxBtn.setOpacity(newVal ? 0.3 : 1.0);
         });
@@ -2354,7 +2546,8 @@ public class AppContext {
         closeBtn.setFocusTraversable(false);
 
         Label closeIcon = new Label("✕");
-        closeIcon.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
+        closeIcon.setStyle(
+                "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
         closeBtn.setGraphic(closeIcon);
 
         String closeNormalStyle = "-fx-background-color: transparent; -fx-background-radius: 0; -fx-padding: 0;";
@@ -2364,11 +2557,13 @@ public class AppContext {
         closeBtn.setStyle(closeNormalStyle);
         closeBtn.setOnMouseEntered(e -> {
             closeBtn.setStyle(closeHoverStyle);
-            closeIcon.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: white; -fx-font-family: 'Segoe UI Symbol';");
+            closeIcon.setStyle(
+                    "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: white; -fx-font-family: 'Segoe UI Symbol';");
         });
         closeBtn.setOnMouseExited(e -> {
             closeBtn.setStyle(closeNormalStyle);
-            closeIcon.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
+            closeIcon.setStyle(
+                    "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: rgba(240, 237, 236, 0.7); -fx-font-family: 'Segoe UI Symbol';");
         });
         closeBtn.setOnMousePressed(e -> {
             closeBtn.setStyle(closePressedStyle);
@@ -2383,7 +2578,7 @@ public class AppContext {
 
         return titleBar;
     }
-    
+
     public void applyTheme(Scene scene) {
         if ("DARK".equalsIgnoreCase(preferencesService.loadPreferences().getTheme())) {
             scene.getRoot().getStyleClass().add("dark-theme");
@@ -2395,7 +2590,8 @@ public class AppContext {
     }
 
     public void applyDarkOverlayToAllWebViews() {
-        if (stage.getScene() == null) return;
+        if (stage.getScene() == null)
+            return;
         boolean enabled = preferencesService.loadPreferences().isDarkOverlay();
         applyDarkOverlayRecursively(stage.getScene().getRoot(), enabled);
     }
@@ -2411,7 +2607,8 @@ public class AppContext {
     }
 
     public void applyZoomLevelToAllWebViews() {
-        if (stage.getScene() == null) return;
+        if (stage.getScene() == null)
+            return;
         double zoom = preferencesService.loadPreferences().getZoomLevel();
         applyZoomLevelRecursively(stage.getScene().getRoot(), zoom);
     }
@@ -2427,23 +2624,53 @@ public class AppContext {
     }
 
     // ---------- Accessors ----------
-    public Stage stage() { return stage; }
-    public DatabaseManager databaseManager() { return databaseManager; }
-    public CredentialManager credentialManager() { return credentialManager; }
-    public PreferencesService preferencesService() { return preferencesService; }
-    public DataCacheService dataCacheService() { return dataCacheService; }
-    public PortalService portalService() { return portalService; }
-    public NotificationService notificationService() { return notificationService; }
-    public PortalRepository portalRepository() { return portalRepository; }
+    public Stage stage() {
+        return stage;
+    }
+
+    public DatabaseManager databaseManager() {
+        return databaseManager;
+    }
+
+    public CredentialManager credentialManager() {
+        return credentialManager;
+    }
+
+    public PreferencesService preferencesService() {
+        return preferencesService;
+    }
+
+    public DataCacheService dataCacheService() {
+        return dataCacheService;
+    }
+
+    public PortalService portalService() {
+        return portalService;
+    }
+
+    public NotificationService notificationService() {
+        return notificationService;
+    }
+
+    public PortalRepository portalRepository() {
+        return portalRepository;
+    }
 
     public void setSessionCredentials(String reg, String pass) {
         this.sessionRegistration = reg;
         this.sessionPassword = pass;
     }
-    public String getSessionRegistration() { return sessionRegistration; }
-    public String getSessionPassword() { return sessionPassword; }
+
+    public String getSessionRegistration() {
+        return sessionRegistration;
+    }
+
+    public String getSessionPassword() {
+        return sessionPassword;
+    }
+
     public String fetchAndCacheHtml(String relativeUrl) {
-        boolean[] isCreator = {false};
+        boolean[] isCreator = { false };
         java.util.concurrent.CompletableFuture<String> future = inFlightCaches.computeIfAbsent(relativeUrl, k -> {
             isCreator[0] = true;
             return new java.util.concurrent.CompletableFuture<>();
@@ -2487,17 +2714,20 @@ public class AppContext {
         if (this.dataCacheService != null) {
             try {
                 this.dataCacheService.clearAllCaches();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         if (this.portalRepository != null) {
             try {
                 this.portalRepository.clearSessionState();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         if (this.sidebarAvatar != null) {
             try {
                 this.sidebarAvatar.setImage(null);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -2507,17 +2737,19 @@ public class AppContext {
             java.util.Map<String, String> courseNames = portalRepository.parseCourseNames(resultHtml);
             String summaryHtml = dataCacheService.getCachedHtml("Summary.aspx").orElse(null);
             if (summaryHtml != null) {
-                List<com.assignly.view.CoursesTabView.CourseSummary> courses = com.assignly.view.CoursesTabView.parseSummaryCourses(summaryHtml, courseNames);
-                
+                List<com.assignly.view.CoursesTabView.CourseSummary> courses = com.assignly.view.CoursesTabView
+                        .parseSummaryCourses(summaryHtml, courseNames);
+
                 for (com.assignly.view.CoursesTabView.CourseSummary c : courses) {
                     String cleanCode = c.code.isEmpty() ? c.title : c.code;
-                    if (cleanCode.isEmpty()) continue;
-                    
+                    if (cleanCode.isEmpty())
+                        continue;
+
                     if (c.postbackTarget != null && !c.postbackTarget.isEmpty()) {
                         try {
                             // 1. Select the course context on Summary.aspx
                             portalRepository.postbackEventStandard("Summary.aspx", c.postbackTarget);
-                            
+
                             // 2. Fetch Class Proceedings for Course
                             String postResult = portalRepository.fetchPageHtml("classproceedings.aspx");
                             if (postResult != null && !postResult.contains("Please select a course")) {
@@ -2526,7 +2758,7 @@ public class AppContext {
                                     dataCacheService.cacheHtml("classproceedings.aspx_" + c.code, postResult);
                                 }
                             }
-                            
+
                             // 3. Fetch Marks for Course
                             String marksResult = portalRepository.fetchPageHtml("QAMarks.aspx");
                             if (marksResult != null && !marksResult.contains("Please select a course")) {
@@ -2547,21 +2779,22 @@ public class AppContext {
     }
 
     private record SearchItem(
-        String icon,
-        String title,
-        String category,
-        String parentPath,
-        String statusBadge,
-        String statusColor,
-        String keywords,
-        Runnable action
-    ) {}
+            String icon,
+            String title,
+            String category,
+            String parentPath,
+            String statusBadge,
+            String statusColor,
+            String keywords,
+            Runnable action) {
+    }
 
     // ---------- Window Frame Resize Helper ----------
     private static class ResizeHelper {
         public static void addResizeListener(javafx.stage.Stage stage) {
             javafx.scene.Scene scene = stage.getScene();
-            if (scene == null) return;
+            if (scene == null)
+                return;
 
             ResizeListener resizeListener = new ResizeListener(stage);
             scene.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_MOVED, resizeListener);
@@ -2592,7 +2825,8 @@ public class AppContext {
             public void handle(javafx.scene.input.MouseEvent event) {
                 javafx.event.EventType<?> type = event.getEventType();
                 javafx.scene.Scene scene = stage.getScene();
-                if (scene == null) return;
+                if (scene == null)
+                    return;
 
                 double mouseX = event.getSceneX();
                 double mouseY = event.getSceneY();
@@ -2602,10 +2836,10 @@ public class AppContext {
                         scene.setCursor(javafx.scene.Cursor.DEFAULT);
                         return;
                     }
-                    
+
                     double width = stage.getWidth();
                     double height = stage.getHeight();
-                    
+
                     boolean top = mouseY < border;
                     boolean bottom = mouseY > height - border;
                     boolean left = mouseX < border;
@@ -2633,7 +2867,8 @@ public class AppContext {
                 } else if (javafx.scene.input.MouseEvent.MOUSE_EXITED.equals(type)) {
                     scene.setCursor(javafx.scene.Cursor.DEFAULT);
                 } else if (javafx.scene.input.MouseEvent.MOUSE_PRESSED.equals(type)) {
-                    if (!stage.isResizable() || stage.isMaximized() || stage.getMinWidth() == stage.getMaxWidth()) return;
+                    if (!stage.isResizable() || stage.isMaximized() || stage.getMinWidth() == stage.getMaxWidth())
+                        return;
 
                     double width = stage.getWidth();
                     double height = stage.getHeight();

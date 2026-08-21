@@ -129,7 +129,12 @@ public class UpdateService {
                 }
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketException || e instanceof java.net.SocketTimeoutException) {
+                // Expected when offline; suppress loud stack trace
+                System.err.println("[UpdateService] Cannot check for updates (Offline): " + e.getMessage());
+            } else {
+                e.printStackTrace();
+            }
             if (!silent)
                 Platform.runLater(
                         () -> context.notificationService().showError("Network error while checking for updates."));
