@@ -1,3 +1,10 @@
+> [!WARNING]
+> **This project is no longer actively maintained by me.**
+>
+> ~~This repository is no longer under active development or management.~~
+
+
+
 # Assignly Desktop
 
 Assignly Desktop is a premium, client-side academic portal companion app built **exclusively for the students of COMSATS University Islamabad, Abbottabad Campus**. It connects to the university portal to scrape, sync, and present academic data (assignments, schedules, grades, attendance, and financials) in a beautiful, modern desktop interface with powerful offline-first capabilities.
