@@ -45,11 +45,11 @@ Closing the window keeps Assignly next to the clock, so that reminders keep comi
 
 - Your password is encrypted by Windows, stays on your computer and is sent only to the university.
 - Marks, timetable and files are kept on your computer.
-- Once a day the app sends a code made from your registration number, the app version and the install time, so that each student is counted once. Your name, number, password and marks are never sent.
+- Once a day the app sends a code made from your registration number, the app version and the install time, so that each student is counted once. Your name, number, password and marks are never sent. More in the [privacy policy](PrivacyPolicy.md).
 
 ## About this repository
 
-It holds the downloads of the desktop app. The source files here belong to the older version 1.x, which was written in Java and is no longer developed; `PrivacyPolicy.md` describes that version too.
+It holds the downloads of the desktop app. The source files here belong to the older version 1.x, which was written in Java and is no longer developed.
 
 Found a problem? [Open an issue](https://github.com/danycli/AssignlyDesktop/issues).
 
