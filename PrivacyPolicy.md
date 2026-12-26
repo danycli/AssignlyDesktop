@@ -1,47 +1,83 @@
 # Privacy Policy
 
-**Effective Date:** June 12, 2026
+**Assignly for Windows, version 2.1**
+**Effective date:** December 26, 2026
 
-danycli built the Assignly Desktop application as a free utility. This SERVICE is provided by danycli at no cost and is intended for use as is.
+Assignly for Windows is a free app by danycli for students of COMSATS University Islamabad, Abbottabad Campus. It is a student project, not made, endorsed or supported by the university. This page says what the app keeps, what it sends, and to whom.
 
-This page informs users regarding our policies concerning the collection, use, and disclosure of Personal Information for anyone using the Assignly Desktop application.
+Version 1.x was a different app. Its policy is [still available here](https://github.com/danycli/AssignlyDesktop/blob/b7a6300f35a7ea5ba37718a238b3ee09a36dd929/PrivacyPolicy.md).
 
-By using Assignly Desktop, you agree to the collection and use of information in accordance with this policy.
+## In short
 
-## Information Collection and Use
+- Your password is encrypted on your computer and is sent only to the university.
+- Your marks, attendance, fees, date sheet and files are kept on your computer. The developer never receives them.
+- Once a day, the app tells the developer's server that it is in use, with a code made from your registration number.
+- There are no ads and no tracking of what you do in the app.
 
-Assignly Desktop is a custom, offline-first client designed exclusively to interface with the COMSATS University Islamabad, Abbottabad Campus student portal (`sis.cuiatd.edu.pk`). To function properly, the app requires you to provide your university portal credentials (Registration Number and Password).
+## What is kept on your computer
 
-### How Your Data Is Handled
+| What | How |
+|---|---|
+| Your passwords for the university's sign-ins, and the key of your current session | Encrypted with a key that Windows keeps for your account |
+| Your registration number, profile, photo, courses, timetable, date sheet, attendance, marks, results, fees and assignments | In the app's folder of your Windows account, so that you can see them offline. They are not encrypted. |
+| Registration numbers used on this computer | Up to 10, to suggest them on the sign-in page. You can turn this off in Settings. |
+| Your PIN, if you use the app lock | Only in a scrambled form, never the PIN itself |
+| Cookies of the university's portals | To keep you signed in there, and to remember that the portal's security check was passed |
+| Settings and the app's list of notifications | In the app's folder |
+| Files and PDFs you save | In the folder `Assignly Downloads` in your Downloads |
 
-* **Direct Connection:** The application communicates directly with the university's portal securely. Your credentials, academic data (assignments, deadlines, attendance insights, financial history, and profile information) are never routed through, collected by, or stored on any intermediate third-party servers.
+Anyone who can use your Windows account may be able to open this data. Protect the account with a password.
 
-* **Secure Local Storage:** To keep you logged in and enable the offline-first experience, your credentials and scraped academic data are saved locally on your computer's hard drive. Your password is encrypted using robust AES-256 encryption (`EncryptionUtil.java`) before being saved, ensuring it cannot be easily read by other applications or scripts.
+## What is sent, and to whom
 
-* **Offline Data Caching:** Assignly Desktop utilizes a local SQLite database (`DatabaseManager.java`) to cache snapshots of your portal data. This allows you to view your schedules, assignments, and grades even when you have no active internet connection. This database remains strictly on your local machine.
+### The university
 
-* **File Handling:** When you upload assignment files or download resources (like lecture slides or fee challans), the transfer occurs directly between your computer's local storage and the university portal.
+The app signs in, reads your data and hands in the files you choose directly with the university's servers, over HTTPS:
 
-## Log Data and Analytics
+- `mobiapi7878.cuiatd.edu.pk`, the university's app service
+- `sis.cuiatd.edu.pk`, the student portal
+- `atd-vc.comsats.edu.pk` and `atd-student.comsats.edu.pk`, the portal for hybrid courses, only if you connect it
 
-Assignly Desktop respects your privacy and does not include any third-party tracking, analytics, or background crash-reporting software. The application does not collect background log data, track your desktop usage habits, or monetize your activity.
+Nothing of this passes through a server of the developer.
 
-## Cookies
+### Security checks on the portals
 
-Cookies are files with a small amount of data that are commonly used as anonymous unique identifiers. Assignly Desktop uses cookies strictly to pass security verifications and maintain your active session with the university portal. These cookies are stored securely within the app's internal HTTP client (OkHttp) and are cleared when your session expires or when you explicitly log out of the application.
+The student portal is protected by Cloudflare, and the sign-in of the hybrid portal uses Google reCAPTCHA. As in any browser, these companies receive technical data such as your IP address when their check runs. Only you can answer such a check; Assignly never does it for you.
+
+### Counting users
+
+To know how many students use Assignly, the app contacts the developer's server (`assignly-analytics.vercel.app`) once a day while you are signed in. It sends:
+
+- a code made from your registration number
+- that you use the Windows app, and its version
+- when the app was first started on this computer
+
+The server also stores the time of each contact. Your name, registration number, password, marks and files are **not** sent.
+
+The code is always the same for the same student, so that someone who uses Assignly on a phone and a computer is counted once. It does not show your registration number, but it is not fully anonymous: someone who has the stored codes could find out whether a certain registration number is among them.
+
+The server runs on Vercel and its database on Supabase. Like every website, they receive your IP address when they are contacted. The app does not send it separately, and the developer's program does not store it in the database. There is currently no switch to turn the counting off, and no fixed time after which the entries are deleted.
+
+### GitHub
+
+The app asks GitHub about once a day whether there is a new version, unless you turn off "App updates" in Settings, and whenever you click "Check for updates". If you click "Update now", the installer is downloaded from GitHub. GitHub receives your IP address, but nothing about you from the app.
+
+## Deleting your data
+
+- **Sign out** removes your academic data, photo, notifications, PIN and session from the app. If you chose to be remembered, your registration number and encrypted password stay for the next sign-in. What the student portal's security check remembers about this computer also stays.
+- **Uninstalling** keeps the app's data by default, in case you install Assignly again. Turn on "Also delete my data" to remove it.
+- **Files in `Assignly Downloads`** always stay until you delete them yourself.
+
+What the university stores about you is up to the university; its own policies apply.
 
 ## Security
 
-We value your trust in providing your credentials, which is why we enforce strict local encryption. All network requests made by the app are transmitted over secure HTTPS connections directly to the official portal. However, please note that no method of transmission over the internet or method of electronic storage is 100% secure, and absolute security cannot be guaranteed. We strongly recommend protecting your computer with a secure login password and ensuring your local file system is safe from malicious software.
+Connections use HTTPS, and passwords are encrypted by Windows. Still, no app and no computer is completely safe. Download Assignly only from [assignly.site](https://www.assignly.site) or the [releases on GitHub](https://github.com/danycli/AssignlyDesktop/releases).
 
-## External Services
+## Changes
 
-This Service interfaces directly with the COMSATS University portal. While the application facilitates seamless access to your academic data and assignment submissions, it is an independent tool and is not officially affiliated with the COMSATS University administration. We strongly advise you to review the Privacy Policy of the university itself, as we have no control over and assume no responsibility for the content, privacy policies, or practices of the official portal.
+If the app starts to handle data differently, this page is updated along with it, and the date at the top changes. Earlier versions can be seen in the history of this file.
 
-## Changes to This Privacy Policy
+## Contact
 
-We may update our Privacy Policy from time to time as new features are added to the desktop application. You are advised to review this page periodically for any changes.
-
-## Contact Us
-
-If you have any questions, concerns, or suggestions about this Privacy Policy, please do not hesitate to reach out by opening an issue on the Assignly Desktop GitHub repository.
+Questions or concerns? [Open an issue](https://github.com/danycli/AssignlyDesktop/issues). Issues are public, so please do not write your registration number, password or other personal data there.
