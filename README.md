@@ -167,7 +167,7 @@ stateDiagram-v2
     UpToDate --> Reading: next update
     SavedData --> Reading: next update
     UpToDate: Up to date
-    SavedData: Shows saved data
+    SavedData: Saved data
     Waiting: Waits for you
 ```
 
@@ -182,15 +182,15 @@ Only a button in the app tells you that the portal is waiting. Assignly never an
 
 ```mermaid
 flowchart TB
-    A([You pick a file]) --> B{Upload form<br>found?}
-    B -- no --> X[Nothing is sent,<br>and you are told]
-    B -- yes --> C[The file goes to<br>the university]
+    A([You pick<br>a file]) --> B{Upload form<br>found?}
+    B -- no --> X[Nothing is<br>sent, and you<br>are told]
+    B -- yes --> C[The file goes<br>to the<br>university]
     C --> D{Did the portal<br>confirm it?}
     D -- yes --> E([Handed in])
-    D -- no --> X2[You see what<br>the portal said]
+    D -- no --> X2[You see what<br>the portal<br>said]
     D -- unclear --> F[Read its list<br>of assignments]
     F -- it is there --> E
-    F -- still unclear --> G([Not confirmed:<br>check the portal])
+    F -- still unclear --> G([Not confirmed:<br>check the<br>portal])
     classDef good fill:#0E9384,color:#fff,stroke:#0b7468
     classDef warn fill:#D08308,color:#fff,stroke:#a56703
     class E good
@@ -255,20 +255,20 @@ flowchart TB
         HYB[Hybrid portal]
     end
     subgraph Main["Main process"]
-        Client[apiClient + apiParser]
-        Portal[portalReader + portalPages]
-        Hybrid[hybridSite + hybridPages]
-        Repo[studentRepository]
+        Client[apiClient<br>apiParser]
+        Portal[portalReader<br>portalPages]
+        Hybrid[hybridSite<br>hybridPages]
+        Repo[student<br>Repository]
         State[(stateStore)]
-        Disk[(Saved on the PC)]
-        Sync[sync + reminders]
+        Disk[(Saved on<br>the PC)]
+        Sync[sync and<br>reminders]
         News[notifier]
     end
-    Bridge{{preload bridge}}
+    Bridge{{preload<br>bridge}}
     subgraph Window
-        Mirror[Zustand store]
-        Screen[React screens]
-        Solid[Three.js objects]
+        Mirror[Zustand<br>store]
+        Screen[React<br>screens]
+        Solid[Three.js<br>objects]
     end
     API --> Client --> Repo
     SIS --> Portal --> State
@@ -2097,7 +2097,7 @@ flowchart TB
     You([You]) -- password --> PC[(Your computer)]
     PC -- encrypted connection --> Uni[The university]
     Uni -- marks, files, fees --> PC
-    PC -. once a day: a code, the app version<br>and the install time .-> Dev[Developer's server]
+    PC -. once a day: a code, the app version<br>and the install time .-> Dev[Developer's<br>server]
     classDef safe fill:#0E9384,color:#fff,stroke:#0b7468
     class PC safe
 ```
