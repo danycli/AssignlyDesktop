@@ -158,7 +158,7 @@ It runs every 1 to 24 hours, as you choose in Settings, while Assignly is open o
 
 ```mermaid
 stateDiagram-v2
-    direction LR
+    direction TB
     [*] --> Reading: unseen
     Reading --> UpToDate: pages arrived
     Reading --> Waiting: portal asks if you are human
@@ -168,10 +168,10 @@ stateDiagram-v2
     SavedData --> Reading: next update
     UpToDate: Up to date
     SavedData: Shows saved data
-    Waiting: A button waits for you
+    Waiting: Waits for you
 ```
 
-Assignly never answers such a check for you, and never opens the portal on its own.
+Only a button in the app tells you that the portal is waiting. Assignly never answers such a check for you, and never opens the portal on its own.
 
 </details>
 
@@ -181,7 +181,7 @@ Assignly never answers such a check for you, and never opens the portal on its o
 <br>
 
 ```mermaid
-flowchart LR
+flowchart TB
     A([You pick a file]) --> B{Upload form<br>found?}
     B -- no --> X[Nothing is sent,<br>and you are told]
     B -- yes --> C[The file goes to<br>the university]
@@ -248,7 +248,7 @@ Your data and settings stay as they are.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph University
         API[App service]
         SIS[Student portal]
@@ -2093,9 +2093,9 @@ endsolid assignly_cap
 ## Privacy
 
 ```mermaid
-flowchart LR
-    You([You]) -- password --> PC[(Your computer<br>encrypted by Windows)]
-    PC -- password --> Uni[The university]
+flowchart TB
+    You([You]) -- password --> PC[(Your computer)]
+    PC -- encrypted connection --> Uni[The university]
     Uni -- marks, files, fees --> PC
     PC -. once a day: a code, the app version<br>and the install time .-> Dev[Developer's server]
     classDef safe fill:#0E9384,color:#fff,stroke:#0b7468
