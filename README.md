@@ -17,6 +17,7 @@ Classes, attendance, marks, assignments, course files and fees, without opening 
 | **Assignments** | Nearest deadline first, with instructions to save and work to hand in |
 | **Marks and results** | Quizzes, assignments, sessionals and finals, plus your GPA and CGPA |
 | **Course files** | Save one file or a whole course, sorted in folders |
+| **Hybrid courses** | Connect their portal once, and their files, quizzes and assignments appear next to the others |
 | **Fees** | Balance, challans and payment history |
 | **Notifications** | One for each new mark, classes 5 minutes ahead, deadlines 24, 6 and 1 hour ahead |
 | **App lock** | A PIN, if you turn it on |
@@ -30,15 +31,13 @@ The student and all numbers in these pictures are made up.
 
 ## Install
 
-1. Download `Assignly-Setup-2.0.0.exe` from the [latest release](https://github.com/danycli/AssignlyDesktop/releases/latest). It needs 64-bit Windows 10 or 11.
+1. Download `Assignly-Setup-2.1.0.exe` from the [latest release](https://github.com/danycli/AssignlyDesktop/releases/latest). It needs 64-bit Windows 10 or 11.
 2. Open it. The installer is not signed, so Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
 3. Sign in with your registration number and your app password.
 
 > [!NOTE]
 > **Coming from version 1.x?** Version 2 is a completely new app and installs next to the old one.
 > Sign in to the new app, then uninstall AssignlyDesktop 1.x in the Windows settings.
-
-If the portal asks whether you are human, Home shows a card. Click it and answer the question; only you can do that.
 
 Closing the window keeps Assignly next to the clock, so that reminders keep coming. You can change this in Settings.
 
