@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Assignly for Windows, version 2.1**
-**Effective date:** December 26, 2026
+**Effective date:** December 27, 2026
 
 Assignly for Windows is a free app by danycli for students of COMSATS University Islamabad, Abbottabad Campus. It is a student project, not made, endorsed or supported by the university. This page says what the app keeps, what it sends, and to whom.
 
@@ -20,7 +20,7 @@ Version 1.x was a different app. Its policy is [still available here](https://gi
 |---|---|
 | Your passwords for the university's sign-ins, and the key of your current session | Encrypted with a key that Windows keeps for your account |
 | Your registration number, profile, photo, courses, timetable, date sheet, attendance, marks, results, fees and assignments | In the app's folder of your Windows account, so that you can see them offline. They are not encrypted. |
-| Registration numbers used on this computer | Up to 10, to suggest them on the sign-in page. You can turn this off in Settings. |
+| Registration numbers used on this computer | Up to 10, to suggest them on the sign-in page. You can turn this off in Settings, and remove each one on the sign-in page. |
 | Your PIN, if you use the app lock | Only in a scrambled form, never the PIN itself |
 | Cookies of the university's portals | To keep you signed in there, and to remember that the portal's security check was passed |
 | Settings and the app's list of notifications | In the app's folder |
@@ -64,7 +64,7 @@ The app asks GitHub about once a day whether there is a new version, unless you 
 
 ## Deleting your data
 
-- **Sign out** removes your academic data, photo, notifications, PIN and session from the app. If you chose to be remembered, your registration number and encrypted password stay for the next sign-in. What the student portal's security check remembers about this computer also stays.
+- **Sign out** removes your academic data, photo, notifications, PIN and session from the app. If you chose to be remembered, your registration number and encrypted password stay for the next sign-in. The suggested registration numbers and what the student portal's security check remembers about this computer also stay.
 - **Uninstalling** keeps the app's data by default, in case you install Assignly again. Turn on "Also delete my data" to remove it.
 - **Files in `Assignly Downloads`** always stay until you delete them yourself.
 
